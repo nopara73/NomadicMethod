@@ -27,6 +27,26 @@ public sealed class CatalogInvariantTests
     }
 
     [Fact]
+    public void SeatedBentKneeLegDemoIsAnEnteredHoldWithPreservedIdentity()
+    {
+        Exercise hold = ReadIdentityCatalog().Single(exercise => exercise.Id == 1243);
+        Assert.Equal("Seated Bent-Knee Leg Hold",
+            ExerciseNamePolicy.DisplayName(hold.Id, hold.Name));
+        Assert.Equal(ExerciseMode.Hold, hold.Mode);
+        Assert.Equal(ExercisePresentation.Motion, hold.Presentation);
+        Assert.Equal(30, hold.HoldFramePercent);
+        Assert.Single(hold.SequenceBlocks);
+        Assert.Equal(ExerciseSideSequence.Continuous, hold.SideSequence);
+        Assert.Equal(CanonicalMuscleGroup.HipFlexors, hold.PrimaryCanonicalGroup);
+        var saved = new Dictionary<int, StoredExerciseSnapshot>
+        {
+            [hold.Id] = new("Seated Bent-Knee Leg Raises", hold.Video, -7),
+        };
+        Assert.Contains(hold.Id, CatalogMigrationRules.ValidatePreservedCatalog([hold], saved));
+        Assert.Equal(-7, saved[hold.Id].Score);
+    }
+
+    [Fact]
     public void EachDirectionUsesItsOwnCompleteVideoLoop()
     {
         Exercise[] exercises = ReadIdentityCatalog();
@@ -1785,7 +1805,7 @@ public sealed class CatalogInvariantTests
             {
                 Assert.Matches(
                     "(?i)\\b(hold|isometric|pose|posing|stance|stretch|fold|sit|against|plank)\\b",
-                    exercise.Name);
+                    ExerciseNamePolicy.DisplayName(exercise.Id, exercise.Name));
                 Assert.InRange(exercise.HoldFramePercent, 1, 99);
                 Assert.True(
                     File.Exists(Path.Combine(

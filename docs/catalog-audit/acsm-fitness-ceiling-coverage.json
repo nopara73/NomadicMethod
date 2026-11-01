@@ -4,8 +4,8 @@
   "status": "provisional",
   "assessedOn": "2026-10-31",
   "blockSeconds": 45,
-  "catalogRevision": 107,
-  "catalogSha256": "18b101160c2178d37759813829733dc1a512cb2a5f4927911f0aee063160d5c8",
+  "catalogRevision": 108,
+  "catalogSha256": "0c4d3349e77a2532b04e91016e8370a05346f0b61f7dbb60e70c2b48ffcb7aef",
   "exerciseCount": 934,
   "ratingScale": {
     "minimum": 1,
@@ -13,7 +13,7 @@
     "minimumMeaning": "The lowest assessed demand on a characteristic, including minimal demand. Every characteristic has an explicit 1–5 level set. Training claims are reviewed separately and do not grant fitness eligibility exemptions."
   },
   "emptyRatingCells": 0,
-  "profileCount": 214,
+  "profileCount": 215,
   "coveragePolicy": {
     "schemaVersion": 2,
     "minimumDistinctSessionMovements": 5,

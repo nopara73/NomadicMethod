@@ -389,7 +389,7 @@
     1240 = @{ Name = 'Side-Lying Open-Book Rotations'; Region = 'BACK'; Practice = 'Floor mobility'; MotionProfile = 'FloorSideLyingOpenBookRotations' }
     1241 = @{ Name = 'Triangle Pose with Hand on Floor'; Region = 'LEGS'; Practice = 'Yoga'; MotionProfile = 'FloorTrianglePosewithHandonFloor' }
     1242 = @{ Name = 'Pyramid Pose with Hands on Floor'; Region = 'LEGS'; Practice = 'Yoga'; MotionProfile = 'FloorPyramidPosewithHandsonFloor' }
-    1243 = @{ Name = 'Seated Bent-Knee Leg Raises'; Region = 'CORE'; Practice = 'Bodyweight strength'; MotionProfile = 'FloorSeatedBentKneeLegRaises' }
+    1243 = @{ Name = 'Seated Bent-Knee Leg Hold'; Region = 'CORE'; Practice = 'Bodyweight strength'; MotionProfile = 'FloorSeatedBentKneeLegHold' }
     1244 = @{ Name = 'Quadruped Side Bends'; Region = 'BACK'; Practice = 'Floor mobility'; MotionProfile = 'FloorQuadrupedSideBends' }
     1245 = @{ Name = 'Hands-on-Floor Straddle Fold Hold'; Region = 'LEGS'; Practice = 'Yoga'; MotionProfile = 'FloorStandingStraddleFoldwithHandsonFloor' }
     1246 = @{ Name = 'Prone Y-to-T Arm Raises'; Region = 'SHOULDERS'; Practice = 'Bodyweight strength'; MotionProfile = 'FloorProneYtoTArmRaises' }

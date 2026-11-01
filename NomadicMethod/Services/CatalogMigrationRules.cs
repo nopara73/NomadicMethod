@@ -26,7 +26,9 @@ public static class CatalogMigrationRules
     // Revision 105 restores established exercise names; prior display labels remain aliases.
     // Revision 106 adds reviewed choices and checks five after physical and training-zone filters.
     // Revision 107 adds four immutable context-response tasks over existing physical families.
-    public const int CurrentCatalogRevision = 107;
+    // Revision 108 corrects the seated V-balance to its demonstrated hold.
+    // The display alias retains the same identity, feedback and workout geometry.
+    public const int CurrentCatalogRevision = 108;
     private const int HardFloorSlipperinessCatalogRevision = 53;
     private const int ReusedShyAuditCatalogRevision = 70;
     private const int LastCumulativeWorkoutStateRevision = 3;

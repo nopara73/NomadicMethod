@@ -572,6 +572,7 @@ const reviewedNames = new Map([
 [1240,["Side-Lying Open-Book Rotations","Side-Lying Open-Book Rotations",["On Side, Open Top Arm and Turn Chest Up"]]],
 [1241,["Triangle Pose with Hand on Floor","Triangle Pose with Hand on Floor",["Legs Wide, Hand to Floor, Reach Other Arm Up"]]],
 [1242,["Pyramid Pose with Hands on Floor","Pyramid Pose with Hands on Floor",["One Foot Forward, Fold Over Straight Front Leg"]]],
+[1243,["Seated Bent-Knee Leg Raises","Seated Bent-Knee Leg Hold",[]]],
 [1244,["Quadruped Side Bends","Bird Dogs",["On Hands and Knees, Reach Opposite Arm and Leg"]]],
 [1245,["Hands-on-Floor Straddle Fold Hold","Hands-on-Floor Straddle Fold Hold",["Legs Wide and Straight, Hands Down, Fold Forward"]]],
 [1246,["Prone Y-to-T Arm Raises","Prone Y-to-T Arm Raises",["On Stomach, Raise Arms Overhead, Then Out to Sides"]]],

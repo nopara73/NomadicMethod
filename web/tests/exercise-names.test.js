@@ -32,7 +32,7 @@ test('Android stores unique exercise identities and restores reviewed display al
 });
 
 test('shared reviewed names are display aliases of the existing movements', () => {
-  assert.equal(policy.names.length, 709);
+  assert.equal(policy.names.length, 710);
   for (const entry of policy.names) {
     assert.equal(catalog.find(e => e.id === entry.id).name, entry.name);
     for (const name of [entry.identityName, entry.name, ...entry.previousNames]) {

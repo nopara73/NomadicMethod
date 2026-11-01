@@ -5,9 +5,22 @@ import test from "node:test";
 import { getWorkoutCatalog, EXECUTION_CORRECTION_EXERCISE_IDS, BODY_CIRCLE_EXERCISE_ID,
   getSessionMovementId, getSequenceBlockCount,
   WorkoutSession, createDefaultState } from "../workout.js";
+import { exerciseIdentityName } from "../exercise-names.js";
 
 const catalog = JSON.parse(await readFile(new URL("../../NomadicMethod/Assets/exercises.json", import.meta.url), "utf8"));
 const cases = JSON.parse(await readFile(new URL("./fixtures/execution-protocol-cases.json", import.meta.url), "utf8"));
+
+test("seated bent-knee demo enters one sustained hold and retains feedback identity", () => {
+  const hold = catalog.find(exercise => exercise.id === 1243);
+  assert.equal(hold.name, "Seated Bent-Knee Leg Hold");
+  assert.equal(hold.mode, "Hold");
+  assert.equal(hold.presentation, "Motion");
+  assert.equal(hold.holdFramePercent, 30);
+  assert.equal(hold.sequenceBlocks.length, 1);
+  assert.equal(hold.sideSequence, "Continuous");
+  assert.equal(hold.primaryCanonicalGroup, "HipFlexors");
+  assert.equal(exerciseIdentityName(hold.id, hold.name), "Seated Bent-Knee Leg Raises");
+});
 
 test("body-circle admission keeps one identity and excludes frozen older workouts", async () => {
   const c = JSON.parse(await readFile(new URL("./fixtures/body-circle-admission.json", import.meta.url), "utf8"));

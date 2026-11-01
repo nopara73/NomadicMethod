@@ -85,7 +85,7 @@ public sealed class ExerciseNamePolicyTests
             .GetManifestResourceStream("NomadicMethod.ExerciseNames")!;
         using JsonDocument document = JsonDocument.Parse(stream);
         JsonElement names = document.RootElement.GetProperty("names");
-        Assert.Equal(709, names.GetArrayLength());
+        Assert.Equal(710, names.GetArrayLength());
         foreach (JsonElement entry in names.EnumerateArray())
         {
             int id = entry.GetProperty("id").GetInt32();

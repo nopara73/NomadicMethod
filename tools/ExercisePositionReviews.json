@@ -6182,9 +6182,9 @@
     {
       "id": 1243,
       "coverage": "Symmetric",
-      "reason": "Whole-pose screening: separate or symmetric hand/foot placements; no residual fixed grip, crossing order or supporting limb.",
+      "reason": "Reviewed 2026-11-01: one symmetric bent-knee V-balance entry, then the sustained raised-leg pose. Separate uncrossed hands and feet; no fixed lead side. The packaged hold stops before lowering.",
       "media": {
-        "exercise_videos/exercise_1243.mp4": "405acbef65477f6eb4d06250e4111f042ad3a66476f053c474fae3e141e9ebdd"
+        "exercise_videos/exercise_1243.mp4": "b1195ce14a0e27daf2e4b07c825623f6c1622e103a65ac26584c608dc1fb18af"
       }
     },
     {

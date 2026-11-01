@@ -1,7 +1,7 @@
 {
-  "catalogRevision": 107,
+  "catalogRevision": 108,
   "catalogRecordCount": 934,
-  "catalogSha256": "18b101160c2178d37759813829733dc1a512cb2a5f4927911f0aee063160d5c8",
+  "catalogSha256": "0c4d3349e77a2532b04e91016e8370a05346f0b61f7dbb60e70c2b48ffcb7aef",
   "policy": {
     "anatomicalGroupMinimum": 10,
     "treatment": "Availability, complete atomic lineups and modifier materiality must have zero deficits outside the exact owner-accepted exceptions. Affected coverage slots are omitted and the selected workout duration is preserved. Repeated complete movements are allowed. Distinct-lineup and demand-category arrays are diagnostics, not release gates.",

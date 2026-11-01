@@ -37777,7 +37777,7 @@
   },
   {
     "id": 1243,
-    "name": "Seated Bent-Knee Leg Raises",
+    "name": "Seated Bent-Knee Leg Hold",
     "retiredName": null,
     "video": "exercise_videos/exercise_1243.mp4",
     "primaryCanonicalGroup": "HipFlexors",
@@ -37785,10 +37785,10 @@
       "AbdominalWall"
     ],
     "practice": "Bodyweight strength",
-    "motionProfile": "FloorSeatedBentKneeLegRaises",
-    "mode": "Repetition",
+    "motionProfile": "FloorSeatedBentKneeLegHold",
+    "mode": "Hold",
     "presentation": "Motion",
-    "holdFramePercent": 0,
+    "holdFramePercent": 30,
     "sideSequence": "Continuous",
     "directionSequence": "None",
     "sequenceBlocks": [

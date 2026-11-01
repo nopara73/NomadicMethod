@@ -3,8 +3,8 @@
   "status": "provisional",
   "assessedOn": "2026-10-31",
   "blockSeconds": 45,
-  "catalogRevision": 107,
-  "catalogSha256": "18b101160c2178d37759813829733dc1a512cb2a5f4927911f0aee063160d5c8",
+  "catalogRevision": 108,
+  "catalogSha256": "0c4d3349e77a2532b04e91016e8370a05346f0b61f7dbb60e70c2b48ffcb7aef",
   "dimensions": [
     "cardiorespiratoryEndurance",
     "muscularStrength",
@@ -5849,7 +5849,6 @@
         1217,
         1222,
         1224,
-        1243,
         1246,
         1248,
         1249,
@@ -12066,6 +12065,58 @@
         "coordination": true,
         "power": false,
         "reactionTime": true,
+        "speed": false
+      }
+    },
+    "seated-bent-knee-leg-hold": {
+      "basis": "Reviewed 2026-11-01 against the V-balance footage: the supported seated pose holds both bent legs above the floor against gravity. Sustained hip-flexor work with abdominal support supplies basic local strength and endurance; the brief entry does not train ballistic power, movement speed, agility or reaction.",
+      "exerciseIds": [
+        1243
+      ],
+      "levels": {
+        "cardiorespiratoryEndurance": [
+          1
+        ],
+        "muscularStrength": [
+          1
+        ],
+        "muscularEndurance": [
+          1,
+          2
+        ],
+        "flexibility": [
+          1
+        ],
+        "agility": [
+          1
+        ],
+        "balance": [
+          1
+        ],
+        "coordination": [
+          1
+        ],
+        "power": [
+          1
+        ],
+        "reactionTime": [
+          1
+        ],
+        "speed": [
+          1
+        ]
+      },
+      "trainingConditions": "Enter the demonstrated bent-knee pose once, then sustain it during the 45-second opportunity. Shorter clean holds with deliberate resets are allowed. Keep the shown knee bend, hand support and bodyweight resistance; do not infer straight legs or a harder unsupported variant.",
+      "trainingCharacteristics": {
+        "cardiorespiratoryEndurance": false,
+        "muscularStrength": true,
+        "muscularEndurance": true,
+        "flexibility": false,
+        "agility": false,
+        "balance": false,
+        "coordination": false,
+        "power": false,
+        "reactionTime": false,
         "speed": false
       }
     }

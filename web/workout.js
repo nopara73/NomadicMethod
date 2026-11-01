@@ -506,7 +506,7 @@ export const MINIMUM_LEGACY_HARD_PRIMARY_MUSCLES = 3;
 // Revision 105 restores conventional names without resetting exercise identity.
 // Revision 106 adds reviewed choices and checks five after physical and training-zone filters.
 // Revision 107 adds four immutable context-response tasks over existing physical families.
-export const CURRENT_CATALOG_REVISION = 107;
+export const CURRENT_CATALOG_REVISION = 108;
 export const CONTEXT_RESPONSE_EXERCISE_IDS = Object.freeze([1741, 1742, 1743, 1744]);
 export const REACTION_CUE_CATALOG_REVISION = 87;
 const REACTION_CUE_TIMINGS = Object.freeze([

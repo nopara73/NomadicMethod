@@ -156,6 +156,9 @@
     1231 = 40
     1241 = 40
     1242 = 40
+    # The V-balance source lifts once, sustains the pose, then lowers.
+    # Stop after the complete entry, before the source's exit.
+    1243 = 30
     1245 = 40
     1250 = 40
     1251 = 40
