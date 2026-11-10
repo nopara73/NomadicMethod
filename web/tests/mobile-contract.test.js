@@ -1089,6 +1089,13 @@ test("web and mobile persist one combined duration and modifier selection contex
   assert.match(webIndex, /id="shy-modifier"/);
   assert.match(webIndex, /id="light-workout-modifier"/);
   assert.match(webIndex, /id="light-workout-countdown"/);
+  assert.match(durationLayout, /@\+id\/duration_light_status[\s\S]*@string\/light_workout_status[\s\S]*@\+id\/duration_dial/);
+  assert.match(strings, /<string name="light_workout_status">Light mode on<\/string>/);
+  assert.match(mainActivity, /bool showLightHeader = enabled && !_editingActiveWorkoutSetup;/);
+  assert.match(webIndex, /class="duration-light-status"[\s\S]*Light mode on[\s\S]*id="duration-dial"/);
+  assert.match(webStyles, /\.duration-light-status\s*\{\s*display:\s*none/);
+  assert.match(webStyles, /\.duration-screen\[data-light-mode="on"\]:not\(\.active-workout-setup\)\s+\.duration-light-status\s*\{\s*display:\s*flex/);
+  assert.match(webApp, /elements\.durationScreen\.dataset\.lightMode\s*=\s*\(selectedModifiers & WORKOUT_MODIFIERS\.Light\)/);
   assert.match(webIndex, /id="wall-modifier"/);
   assert.match(webIndex, /id="mirror-modifier"/);
   assert.match(webIndex, /class="mirror-glyph mirror-glyph-compact"/);

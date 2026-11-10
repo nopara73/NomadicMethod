@@ -70,6 +70,7 @@ public partial class MainActivity : Activity
     private LinearLayout _durationContent = null!;
     private LinearLayout _durationIdentity = null!;
     private ImageView _durationAppIcon = null!;
+    private View _durationLightStatus = null!;
     private View _durationDial = null!;
     private LinearLayout _durationControls = null!;
     private LinearLayout _durationStepRow = null!;
@@ -632,6 +633,7 @@ public partial class MainActivity : Activity
         _fitnessProfile = FindRequiredView<FitnessProfileView>(Resource.Id.fitness_profile);
         _durationIdentity = FindRequiredView<LinearLayout>(Resource.Id.duration_identity);
         _durationAppIcon = FindRequiredView<ImageView>(Resource.Id.duration_app_icon);
+        _durationLightStatus = FindRequiredView<View>(Resource.Id.duration_light_status);
         _durationDial = FindRequiredView<View>(Resource.Id.duration_dial);
         _durationControls = FindRequiredView<LinearLayout>(Resource.Id.duration_controls);
         _durationStepRow = FindRequiredView<LinearLayout>(Resource.Id.duration_step_row);
@@ -2281,6 +2283,15 @@ public partial class MainActivity : Activity
             if (!enabled) _selectedWorkoutModifiers &= ~WorkoutModifiers.Light;
         }
         _automaticLightModePresented = automaticLightMode;
+        bool showLightHeader = enabled && !_editingActiveWorkoutSetup;
+        ViewStates headerVisibility = showLightHeader ? ViewStates.Visible : ViewStates.Gone;
+        if (_durationLightStatus.Visibility != headerVisibility)
+        {
+            _durationLightStatus.Visibility = headerVisibility;
+            _durationScreen.SetBackgroundResource(showLightHeader
+                ? Resource.Drawable.duration_light_header_background
+                : Resource.Drawable.screen_background);
+        }
         bool effectivelyEnabled = enabled || recoveryLightMode ||
             automaticLightMode;
         _lightModifierButton.Checked = effectivelyEnabled;

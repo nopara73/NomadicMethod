@@ -53,6 +53,36 @@
                         android:scaleType="fitCenter"
                         android:src="@mipmap/nomadic_method_appicon" />
 
+                    <LinearLayout
+                        android:id="@+id/duration_light_status"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:minHeight="29dp"
+                        android:background="@drawable/duration_light_status_background"
+                        android:gravity="center"
+                        android:orientation="horizontal"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:visibility="gone">
+
+                        <ImageView
+                            android:layout_width="17dp"
+                            android:layout_height="17dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_light_workout"
+                            android:tint="#FFF7FF" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="7dp"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="@string/light_workout_status"
+                            android:textColor="#FFF7FF"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+
                     <FrameLayout
                         android:id="@+id/duration_dial"
                         android:layout_width="250dp"

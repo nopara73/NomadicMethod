@@ -832,6 +832,8 @@ function renderWorkoutModifiers() {
   }
 
   renderLightModeCountdown();
+  elements.durationScreen.dataset.lightMode =
+    (selectedModifiers & WORKOUT_MODIFIERS.Light) !== 0 ? "on" : "off";
 
   const wallEquipment = getWallEquipment(selectedModifiers);
   const wallEnabled = wallEquipment !== WALL_EQUIPMENT.None;

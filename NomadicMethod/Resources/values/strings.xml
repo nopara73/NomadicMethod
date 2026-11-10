@@ -36,6 +36,7 @@
     <string name="light_workout_modifier_description">Light workout intensity</string>
     <string name="light_workout_modifier_on">Light workout</string>
     <string name="light_workout_modifier_off">Regular workout</string>
+    <string name="light_workout_status">Light mode on</string>
     <string name="wall_modifier_description">Wall equipment</string>
     <string name="wall_modifier_on">Wall available</string>
     <string name="wall_modifier_soles_stay_off">Wall available; no feet on wall</string>

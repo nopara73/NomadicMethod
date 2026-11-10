@@ -21,6 +21,7 @@
   });
   const feedbackDurationMs = 2_040;
   const elements = {
+    durationScreen: document.getElementById("duration-screen"),
     dial: document.getElementById("duration-dial"),
     value: document.getElementById("duration-value"),
     decrease: document.getElementById("duration-decrease"),
@@ -162,7 +163,7 @@
       activeWorkoutSetup = enabled === true;
       minimumActiveMinutes = activeWorkoutSetup ? minimumMinutes : durationOptions[0];
       selectedMinutes = Math.max(minimumActiveMinutes, durationPolicy.normalize(selectedMinutes));
-      document.getElementById("duration-screen")?.classList.toggle(
+      elements.durationScreen?.classList.toggle(
         "active-workout-setup",
         activeWorkoutSetup,
       );
@@ -533,6 +534,9 @@
       );
     }
     if (name === "light") {
+      if (elements.durationScreen) {
+        elements.durationScreen.dataset.lightMode = explicitlyEnabled ? "on" : "off";
+      }
       const locked = recoveryLightMode || automaticLightMode;
       // Retain activation for the explanation, never for changing locked Light.
       element.disabled = false;

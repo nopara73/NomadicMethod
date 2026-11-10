@@ -193,6 +193,37 @@ button:disabled {
   flex-direction: column;
 }
 
+.duration-screen[data-light-mode="on"]:not(.active-workout-setup) {
+  background: linear-gradient(180deg, #d2b5f5, #e7d3fa 292px, var(--page-top) 407px, var(--page-bottom));
+}
+
+.duration-light-status {
+  display: none;
+}
+
+.duration-screen[data-light-mode="on"]:not(.active-workout-setup) .duration-light-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 29px;
+  margin-top: 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #4b2673;
+  color: #fff7ff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.duration-light-status .light-mode-glyph {
+  width: 17px;
+  height: 17px;
+}
+
+.duration-screen[data-light-mode="on"]:not(.active-workout-setup) .duration-dial {
+  margin-top: 12px;
+}
+
 .duration-scroll {
   min-height: 0;
   flex: 1;

@@ -340,8 +340,10 @@ test("instant setup preserves long preferences, permits extension and protects p
   controls.setActiveWorkoutSetup(false);
   assert.equal(controls.selectedMinutes, 60);
 });
-test("startup countdown responds to duration and manual Light hides it", () => {
+test("startup manual Light switches the opening header and countdown", () => {
   const { controls, element } = startup([], 10);
+  const screen = element("duration-screen");
+  assert.equal(screen.dataset.lightMode, "off");
   assert.equal(element("light-workout-countdown").textContent, "18");
   element("duration-range").value = "0";
   element("duration-range").fire("input");
@@ -349,9 +351,11 @@ test("startup countdown responds to duration and manual Light hides it", () => {
   assert.equal(element("light-workout-countdown").textContent, "60");
   assert.equal(element("light-workout-countdown").hidden, false);
   element("light-workout-modifier").fire("click");
+  assert.equal(screen.dataset.lightMode, "on");
   assert.equal(element("light-workout-countdown").hidden, true);
   assert.equal(element("light-workout-modifier").disabled, false);
   element("light-workout-modifier").fire("click");
+  assert.equal(screen.dataset.lightMode, "off");
   assert.equal(element("light-workout-countdown").hidden, false);
 });
 
@@ -359,6 +363,7 @@ test("recovery presentation never sets real Light or consumes a cadence reset", 
   const { controls, element } = startup();
   controls.setRecoveryLightMode(true);
   assert.equal(controls.selectedModifiers & light, 0);
+  assert.equal(element("duration-screen").dataset.lightMode, "off");
   assertLockedTile(element);
   assert.equal(element("light-workout-modifier").getAttribute("aria-pressed"), "true");
   assert.equal(element("light-workout-countdown").hidden, true);
@@ -372,9 +377,11 @@ test("date rollover clears the expired automatic toggle without persisting it", 
   const { controls, element } = startup(
     [1, 2, 3].map((day) => completed(atDay(day), 60)),
   );
+  assert.equal(element("duration-screen").dataset.lightMode, "on");
   controls.setAutomaticLightMode(false);
   controls.setLightWorkoutsRemaining(18);
   assert.equal(controls.selectedModifiers & light, 0);
+  assert.equal(element("duration-screen").dataset.lightMode, "off");
   assert.equal(element("light-workout-modifier").disabled, false);
   assert.equal(element("light-workout-countdown").hidden, false);
 });
