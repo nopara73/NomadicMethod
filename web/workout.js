@@ -3419,14 +3419,24 @@ function solveAtomicSequenceLineup(
     if (availableSingletonBlocks < singletonGroupIndexes.length) {
       return null;
     }
-    const everySingletonMustUseOneBlock =
-      availableSingletonBlocks === singletonGroupIndexes.length;
     if (singletonGroupIndexes.length > 0) {
+      const minimumBlocksByGroup = new Array(groupCount);
+      let spareBlocks = availableSingletonBlocks;
+      for (const groupIndex of singletonGroupIndexes) {
+        const minimum = singletonCandidatesByGroup[groupIndex].reduce(
+          (shortest, candidate) => selectedMovementIds.has(candidate.movementId)
+            ? shortest : Math.min(shortest, candidate.blockCount), Infinity);
+        spareBlocks -= minimum;
+        if (spareBlocks < 0) return null;
+        minimumBlocksByGroup[groupIndex] = minimum;
+      }
+
+      // Reserve the minimum blocks for the other slots before matching.
+      const fits = (candidate, groupIndex) => !selectedMovementIds.has(candidate.movementId) &&
+        candidate.blockCount <= minimumBlocksByGroup[groupIndex] + spareBlocks;
       const movementIds = [...new Map(singletonGroupIndexes
-        .flatMap((groupIndex) => singletonCandidatesByGroup[groupIndex])
-        .filter((candidate) => !everySingletonMustUseOneBlock ||
-          candidate.blockCount === 1)
-        .filter((candidate) => !selectedMovementIds.has(candidate.movementId))
+        .flatMap((groupIndex) => singletonCandidatesByGroup[groupIndex]
+          .filter((candidate) => fits(candidate, groupIndex)))
         .sort((left, right) => left.tieOrder - right.tieOrder)
         .map((candidate) => [candidate.movementId, candidate.movementId])).values()];
       if (movementIds.length < singletonGroupIndexes.length) {
@@ -3441,8 +3451,7 @@ function solveAtomicSequenceLineup(
       for (let row = 0; row < singletonGroupIndexes.length; row += 1) {
         const groupIndex = singletonGroupIndexes[row];
         for (const candidate of singletonCandidatesByGroup[groupIndex]) {
-          if (selectedMovementIds.has(candidate.movementId) ||
-              (everySingletonMustUseOneBlock && candidate.blockCount !== 1)) {
+          if (!fits(candidate, groupIndex)) {
             continue;
           }
           const column = movementIndexes.get(candidate.movementId);

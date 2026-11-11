@@ -1990,5 +1990,18 @@
         ]
       }
     ]
+  },
+  {
+    "name": "a protected two-block sequence reserves time before singleton matching",
+    "groups": 3,
+    "minutes": 4,
+    "expectedUtility": "125",
+    "candidates": [
+      { "id": 1, "movement": 1, "groups": [0], "blocks": 2, "utilities": [100, 0, 0] },
+      { "id": 2, "movement": 2, "groups": [1], "blocks": 2, "utilities": [0, 30, 0] },
+      { "id": 3, "movement": 3, "groups": [1], "blocks": 1, "utilities": [0, 10, 0] },
+      { "id": 4, "movement": 3, "groups": [2], "blocks": 1, "utilities": [0, 0, 30] },
+      { "id": 5, "movement": 2, "groups": [2], "blocks": 1, "utilities": [0, 0, 15] }
+    ]
   }
 ]

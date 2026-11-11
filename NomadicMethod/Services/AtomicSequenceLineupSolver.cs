@@ -241,16 +241,32 @@ internal static class AtomicSequenceLineupSolver
         {
             return null;
         }
-        bool everySingletonMustUseOneBlock =
-            availableSingletonBlocks == singletonGroupIndexes.Length;
-
         if (singletonGroupIndexes.Length > 0)
         {
+            var minimumBlocksByGroup = new int[groupCount];
+            int spareBlocks = availableSingletonBlocks;
+            foreach (int groupIndex in singletonGroupIndexes)
+            {
+                int minimum = singletonCandidatesByGroup[groupIndex]
+                    .Where(candidate => !fixedMovementIds.Contains(candidate.MovementId))
+                    .Select(candidate => candidate.BlockCount)
+                    .DefaultIfEmpty(int.MaxValue)
+                    .Min();
+                spareBlocks -= minimum;
+                if (spareBlocks < 0) return null;
+                minimumBlocksByGroup[groupIndex] = minimum;
+            }
+
+            // Every match must leave at least the minimum number of blocks
+            // for each other slot. Filter before assigning movement IDs so
+            // over-budget choices cannot occupy a slot's only fitting movement.
+            bool Fits(AtomicSequenceCandidate candidate, int groupIndex) =>
+                !fixedMovementIds.Contains(candidate.MovementId) &&
+                candidate.BlockCount <= minimumBlocksByGroup[groupIndex] + spareBlocks;
+
             int[] movementIds = singletonGroupIndexes
-                .SelectMany(groupIndex => singletonCandidatesByGroup[groupIndex])
-                .Where(candidate => !everySingletonMustUseOneBlock ||
-                    candidate.BlockCount == 1)
-                .Where(candidate => !fixedMovementIds.Contains(candidate.MovementId))
+                .SelectMany(groupIndex => singletonCandidatesByGroup[groupIndex]
+                    .Where(candidate => Fits(candidate, groupIndex)))
                 .GroupBy(candidate => candidate.MovementId)
                 .OrderBy(movement => movement.Min(candidate => candidate.TieOrder))
                 .Select(movement => movement.Key)
@@ -278,8 +294,7 @@ internal static class AtomicSequenceLineupSolver
                 foreach (AtomicSequenceCandidate candidate in
                          singletonCandidatesByGroup[groupIndex])
                 {
-                    if (fixedMovementIds.Contains(candidate.MovementId) ||
-                        everySingletonMustUseOneBlock && candidate.BlockCount != 1)
+                    if (!Fits(candidate, groupIndex))
                     {
                         continue;
                     }

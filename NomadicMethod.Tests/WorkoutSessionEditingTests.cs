@@ -60,24 +60,30 @@ public sealed class WorkoutSessionEditingTests
     [InlineData(3, 60)]
     [InlineData(10, 5)]
     [InlineData(30, 45)]
-    [InlineData(60, 30)]
+    [InlineData(60, 30, 12)]
     [InlineData(60, 90)]
     [InlineData(90, 15)]
-    public void DurationEditsPreserveCompletedAndCurrentBlocksAcrossResolutions(int from, int to)
+    public void DurationEditsPreserveCompletedAndCurrentBlocksAcrossResolutions(int from, int to, int? seed = null)
     {
-        var service = new ExerciseSessionService(Catalog());
+        var service = new ExerciseSessionService(Catalog(), seed is int value ? new Random(value) : null);
         var state = new WorkoutState();
         service.Initialize(state);
         service.StartWorkout(state, from);
         Finish(service, state);
         WorkoutGroup current = service.GetNextGroup(state)!;
-        var before = service.GetActiveGroups(state).Take(current.Order).ToArray();
+        IReadOnlyList<WorkoutGroup> rounds = service.GetActiveGroups(state);
+        int protectedCount = rounds.Last(round => round.SelectionKey == current.SelectionKey).Order;
+        WorkoutGroup[] before = rounds.Take(protectedCount).ToArray();
         long id = state.ActiveWorkoutSession!.SessionId;
         // Shared coverage may spend more sets on the current atomic selection.
         to = Math.Max(to, service.GetMinimumActiveWorkoutMinutes(state));
-        service.ResizeActiveWorkout(state, to);
+        using var timeout = new CancellationTokenSource();
+        // The 60-to-30 seed exercises the formerly slow budget-constrained match.
+        if (seed is not null) timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        using (service.ObservePlanningCancellation(timeout.Token))
+            service.ResizeActiveWorkout(state, to);
         Assert.Equal(to, service.GetActiveGroups(state).Count);
-        Assert.Equal(before, service.GetActiveGroups(state).Take(current.Order));
+        Assert.Equal(before, service.GetActiveGroups(state).Take(protectedCount));
         Assert.Equal(current.Id, service.GetNextGroup(state)!.Id);
         Assert.Equal(id, state.ActiveWorkoutSession!.SessionId);
         Assert.Single(state.ActiveWorkoutSession.DurationChanges);
