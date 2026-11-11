@@ -16,7 +16,8 @@ public sealed class HardFloorLocomotionReviewTests
         WorkoutModifiers.RoomLocomotion | WorkoutModifiers.Wall | WorkoutModifiers.SoleWallContact;
     private const string CalfSlot = "r30.calf-deep-posterior-leg-plantar-foot";
     private static readonly DateTimeOffset Now = new(2026, 11, 11, 2, 0, 0, TimeSpan.Zero);
-    private static readonly int[] RestrictedIds = [119, 194, 414, 415, 416, 999];
+    private static readonly int[] RestrictedIds = [119, 194];
+    private static readonly int[] RestoredIds = [414, 415, 416, 999];
     private static string Asset(string name) => Path.Combine(AppContext.BaseDirectory, "Assets", name);
     private static Exercise[] Catalog() => JsonSerializer.Deserialize<Exercise[]>(File.ReadAllText(Asset("exercises.json")), Options)!;
     private static JsonDocument Review() => JsonDocument.Parse(File.ReadAllText(Asset("hard-floor-locomotion-review.json")));
@@ -48,7 +49,7 @@ public sealed class HardFloorLocomotionReviewTests
     }
 
     [Fact]
-    public void TractionDependentWalksAndBalanceRequireSoftFloor()
+    public void CurrentHardFloorVerdictsMatchTheOwnerReview()
     {
         Exercise[] catalog = Catalog();
         var byId = catalog.ToDictionary(exercise => exercise.Id);
@@ -61,9 +62,18 @@ public sealed class HardFloorLocomotionReviewTests
             Assert.False(WorkoutModifierPolicy.IsCompatible(byId[id], Profile));
             Assert.True(WorkoutModifierPolicy.IsCompatible(byId[id], Profile & ~WorkoutModifiers.HardFloor));
         }
+        var previous = WorkoutCatalogPolicy.ForWorkout(catalog, 109).ToDictionary(exercise => exercise.Id);
+        Assert.Equal(RestoredIds, catalog.Where(exercise =>
+                previous[exercise.Id].HardFloorCompatibility != exercise.HardFloorCompatibility)
+            .Select(exercise => exercise.Id).Order());
+        foreach (int id in RestoredIds)
+        {
+            Assert.False(WorkoutModifierPolicy.IsCompatible(previous[id], Profile));
+            Assert.True(WorkoutModifierPolicy.IsCompatible(byId[id], Profile));
+        }
         foreach (int id in new[] { 32, 187, 418, 1050, 1295 })
             Assert.True(WorkoutModifierPolicy.IsCompatible(byId[id], Profile));
-        Assert.Equal(15, catalog.Where(exercise => exercise.SequenceBlocks.Length > 0 &&
+        Assert.Equal(16, catalog.Where(exercise => exercise.SequenceBlocks.Length > 0 &&
                 exercise.LocomotionSpace == LocomotionSpace.Room && exercise.SequenceBlocks.All(block =>
                     WorkoutModifierPolicy.IsCompatible(byId[block.ExerciseId], Profile)))
             .Select(WorkoutModifierPolicy.GetSessionMovementId).Distinct().Count());

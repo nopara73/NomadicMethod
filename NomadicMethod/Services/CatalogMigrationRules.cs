@@ -29,7 +29,9 @@ public static class CatalogMigrationRules
     // Revision 108 corrects the seated V-balance to its demonstrated hold.
     // The display alias retains the same identity, feedback and workout geometry.
     // Revision 109 restricts traction-dependent walking and balance on Hard Floor.
-    public const int CurrentCatalogRevision = 109;
+    // Revision 110 restores Hard Floor eligibility for the owner-reviewed
+    // fixed-thumb drills and Deep-Squat Walk.
+    public const int CurrentCatalogRevision = 110;
     private const int HardFloorSlipperinessCatalogRevision = 53;
     private const int ReusedShyAuditCatalogRevision = 70;
     private const int LastCumulativeWorkoutStateRevision = 3;

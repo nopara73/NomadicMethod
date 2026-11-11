@@ -665,18 +665,18 @@ public sealed class CatalogInvariantTests
             exercise.InsectCompatibility == ExerciseInsectCompatibility.Unreviewed);
         Assert.DoesNotContain(exercises, exercise =>
             exercise.HardFloorCompatibility == ExerciseHardFloorCompatibility.Unreviewed);
-        Assert.Equal(437, exercises.Count(exercise =>
+        Assert.Equal(441, exercises.Count(exercise =>
             exercise.HardFloorCompatibility == ExerciseHardFloorCompatibility.Compatible));
-        Assert.Equal(497, exercises.Count(exercise =>
+        Assert.Equal(493, exercises.Count(exercise =>
             exercise.HardFloorCompatibility == ExerciseHardFloorCompatibility.Incompatible));
         Assert.All(
-            new[] { 37, 610, 326, 414, 415, 416 },
+            new[] { 37, 610, 326, 119, 194 },
             exerciseId => Assert.Equal(
                 ExerciseHardFloorCompatibility.Incompatible,
                 exercises.Single(exercise => exercise.Id == exerciseId)
                     .HardFloorCompatibility));
         Assert.All(
-            new[] { 101, 167, 367, 187, 252, 253, 254, 565, 566, 581, 582, 114, 138, 141, 191, 197, 212, 389, 549, 550, 551, 552, 555, 557, 570, 571 },
+            new[] { 101, 167, 367, 187, 252, 253, 254, 565, 566, 581, 582, 114, 138, 141, 191, 197, 212, 389, 414, 415, 416, 549, 550, 551, 552, 555, 557, 570, 571 },
             exerciseId => Assert.Equal(
                 ExerciseHardFloorCompatibility.Compatible,
                 exercises.Single(exercise => exercise.Id == exerciseId)

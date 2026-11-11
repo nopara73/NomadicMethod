@@ -4,8 +4,8 @@
   "status": "provisional",
   "assessedOn": "2026-10-31",
   "blockSeconds": 45,
-  "catalogRevision": 109,
-  "catalogSha256": "d5ddae963a349727304f8e73c19596e79679c4d5f527a09715d401ec3f4c7628",
+  "catalogRevision": 110,
+  "catalogSha256": "c5e9afdd7ede413ddd8f66d51b82572379424f2ab130d779a3b065c2b157ee06",
   "exerciseCount": 934,
   "ratingScale": {
     "minimum": 1,

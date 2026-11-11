@@ -11,7 +11,8 @@ const review = read('../../docs/catalog-audit/hard-floor-locomotion-review-2026-
 const catalog = read('../../NomadicMethod/Assets/exercises.json');
 const byId = new Map(catalog.map(exercise => [exercise.id, exercise]));
 const reviewedCatalog = new Map(getWorkoutCatalog(catalog, review.catalogRevision).map(exercise => [exercise.id, exercise]));
-const restrictedIds = [119, 194, 414, 415, 416, 999];
+const restrictedIds = [119, 194];
+const restoredIds = [414, 415, 416, 999];
 const calfSlot = 'r30.calf-deep-posterior-leg-plantar-foot';
 const profile = M.Floor | M.HardFloor | M.RoomLocomotion | M.Wall | M.SoleWallContact;
 
@@ -39,7 +40,7 @@ for (const entry of review.entries) {
   });
 }
 
-test('traction-dependent walks and balance require soft floor', () => {
+test('Hard Floor permits the reviewed fixed-thumb drills and Deep-Squat Walk', () => {
   const prior = getWorkoutCatalog(catalog, 108);
   assert.deepEqual(prior.filter(exercise =>
     byId.get(exercise.id).hardFloorCompatibility !== exercise.hardFloorCompatibility)
@@ -48,12 +49,20 @@ test('traction-dependent walks and balance require soft floor', () => {
     assert.equal(isCompatibleWithWorkoutModifiers(byId.get(id), profile), false, String(id));
     assert.equal(isCompatibleWithWorkoutModifiers(byId.get(id), profile & ~M.HardFloor), true, String(id));
   }
+  const previous = new Map(getWorkoutCatalog(catalog, 109).map(exercise => [exercise.id, exercise]));
+  assert.deepEqual(catalog.filter(exercise =>
+    previous.get(exercise.id).hardFloorCompatibility !== exercise.hardFloorCompatibility)
+    .map(exercise => exercise.id).sort((a, b) => a - b), restoredIds);
+  for (const id of restoredIds) {
+    assert.equal(isCompatibleWithWorkoutModifiers(previous.get(id), profile), false, String(id));
+    assert.equal(isCompatibleWithWorkoutModifiers(byId.get(id), profile), true, String(id));
+  }
   for (const id of [32, 187, 418, 1050, 1295])
     assert.equal(isCompatibleWithWorkoutModifiers(byId.get(id), profile), true, String(id));
   const roots = catalog.filter(exercise => exercise.sequenceBlocks.length &&
     exercise.locomotionSpace === 'Room' && exercise.sequenceBlocks.every(block =>
       isCompatibleWithWorkoutModifiers(byId.get(block.exerciseId), profile)));
-  assert.equal(new Set(roots.map(getSessionMovementId)).size, 15);
+  assert.equal(new Set(roots.map(getSessionMovementId)).size, 16);
 });
 
 for (const hardFloor of [true, false]) {

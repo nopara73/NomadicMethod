@@ -12488,7 +12488,7 @@
       }
     ],
     "insectCompatibility": "Incompatible",
-    "hardFloorCompatibility": "Incompatible",
+    "hardFloorCompatibility": "Compatible",
     "upperBodyClothingRequirement": "Agnostic",
     "shyCompatibility": "Incompatible",
     "wallRequired": false,
@@ -12560,7 +12560,7 @@
       }
     ],
     "insectCompatibility": "Incompatible",
-    "hardFloorCompatibility": "Incompatible",
+    "hardFloorCompatibility": "Compatible",
     "upperBodyClothingRequirement": "Agnostic",
     "shyCompatibility": "Incompatible",
     "wallRequired": false,
@@ -12603,7 +12603,7 @@
     "directionSequence": "None",
     "sequenceBlocks": [],
     "insectCompatibility": "Incompatible",
-    "hardFloorCompatibility": "Incompatible",
+    "hardFloorCompatibility": "Compatible",
     "upperBodyClothingRequirement": "Agnostic",
     "shyCompatibility": "Incompatible",
     "wallRequired": false,
@@ -26030,7 +26030,7 @@
       }
     ],
     "insectCompatibility": "Incompatible",
-    "hardFloorCompatibility": "Incompatible",
+    "hardFloorCompatibility": "Compatible",
     "upperBodyClothingRequirement": "Agnostic",
     "shyCompatibility": "Compatible",
     "wallRequired": false,

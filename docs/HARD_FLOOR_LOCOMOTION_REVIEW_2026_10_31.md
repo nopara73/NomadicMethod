@@ -1,6 +1,6 @@
 # Hard Floor locomotion review — 31 October 2026
 
-Catalog revision 109 supersedes the verdicts for 119, 194 and 999. See the [current Hard Floor audit](HARD_FLOOR_COMPATIBILITY_AUDIT.md).
+The current catalog requires a soft floor for Tiptoe Walking Back and Forth (119) and Heel Walks (194). See the [current Hard Floor audit](HARD_FLOOR_COMPATIBILITY_AUDIT.md).
 
 The complete review covers all 44 excluded Room locomotion movements at catalog revision 100. Eleven classifications were overly broad; 33 exclusions remain supported by the packaged action. Room locomotion availability with Floor and Hard Floor enabled rises from seven to 18 distinct movements before fitness, recovery, preferences and the other independent filters are applied. The catalog still contains 51 Room and 10 Field movements.
 

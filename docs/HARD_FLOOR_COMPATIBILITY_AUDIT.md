@@ -33,8 +33,7 @@ through one of these audited mechanisms:
 - forceful lateral push-offs, rapid reversals or loaded direction changes that depend on traction;
 - a traction-loaded wide, split, lunge, or staggered stance;
 - pivoting strikes, stance-driven boxing movements, or forceful kicks; or
-- wall or balance loading that depends on reliable floor traction, including
-  the fixed-thumb head movements demonstrated with the heels held up.
+- wall or balance loading that depends on reliable floor traction.
 
 Ordinary planted standing, controlled straight-line stepping, vertical
 squatting and calf raises, static single-leg balance, mobility, and upper-body work remains
@@ -50,18 +49,16 @@ See the [44-movement locomotion review](HARD_FLOOR_LOCOMOTION_REVIEW_2026_10_31.
 
 ## Current result
 
-- `Compatible`: 437 exercises
-- `Incompatible`: 497 exercises
+- `Compatible`: 441 exercises
+- `Incompatible`: 493 exercises
 - `Unreviewed`: 0 exercises
 
-Revision 109 reviewed the packaged demos after a report about tiptoe walking.
-Tiptoe Walking Back and Forth (119) turns around with the heels raised, and
-Heel Walks (194) supports each step on the heels. The fixed-thumb tiptoe
-turns, nods and tilts (414–416) hold the heels up during repeated head
-movements. Deep-Squat Walk (999) transfers load sideways in a deep, wide
-stance and reverses direction. These exercises require a stable soft floor
-in new workouts. Android refreshes the catalog in place, and both platforms
-retain the catalog compatibility used by already saved workouts.
+Tiptoe Walking Back and Forth (119) and Heel Walks (194) require a stable
+soft floor in new workouts. The fixed-thumb tiptoe turns, nods and tilts
+(414–416) and Deep-Squat Walk (999) are eligible with Hard Floor enabled
+following owner review in catalog revision 110. Android refreshes the catalog
+in place, and both platforms retain the catalog compatibility used by already
+saved workouts.
 
 ## Earlier migrations
 
