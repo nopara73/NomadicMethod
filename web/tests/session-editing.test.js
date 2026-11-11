@@ -48,10 +48,16 @@ for (const [from, to] of [[3, 60], [10, 5], [30, 45], [60, 30], [60, 90], [90, 1
     session.startWorkout(from);
     finish(session);
     const current = session.getNextGroup();
-    const prefix = session.getActiveGroups().slice(0, current.order);
+    const currentSetEnd = current.order + (current.sequenceBlockCount ?? 1) - (current.sequenceBlockIndex ?? 0) - 1;
+    const prefix = rounds => rounds.slice(0, currentSetEnd).map(({ setCount, ...round }) => round);
+    const currentSets = rounds => rounds.filter(round =>
+      (round.selectionGroupId ?? round.id) === (current.selectionGroupId ?? current.id)).map(({ order, ...round }) => round);
+    const before = session.getActiveGroups();
     session.resizeActiveWorkout(to);
-    assert.equal(session.getActiveGroups().length, to);
-    assert.deepEqual(session.getActiveGroups().slice(0, current.order), prefix);
+    const resized = session.getActiveGroups();
+    assert.equal(resized.length, to);
+    assert.deepEqual(prefix(resized), prefix(before));
+    assert.deepEqual(currentSets(resized), currentSets(before));
     assert.equal(session.getNextGroup().id, current.id);
     assert.equal(session.state.activeWorkoutSession.durationChanges.length, 1);
     session = new WorkoutSession(catalog, JSON.parse(JSON.stringify(session.state)), () => 0);
@@ -128,6 +134,7 @@ test("equipment changes retain a compatible paused second set after shortening",
   session.initialize();
   session.prepareWorkout(60, M.None);
   session.state.activeCoverageAccountingVersion = 1;
+  session.state.activeSetupOrderVersion = 1;
   session.state.activeDurationSelectionGroupIds = null;
   session.state.activeSetCountsBySelectionGroupId = {};
   session.state.activeSelectionGroupOrder = [];

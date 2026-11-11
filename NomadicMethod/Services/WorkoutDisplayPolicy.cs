@@ -25,24 +25,22 @@ public static class WorkoutDisplayPolicy
         ArgumentNullException.ThrowIfNull(activeGroups);
         ArgumentNullException.ThrowIfNull(currentGroup);
 
-        string[] selectionKeys = activeGroups
-            .OrderBy(group => group.Order)
-            .Select(group => group.SelectionKey)
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
-        int position = Array.FindIndex(
-            selectionKeys,
-            key => string.Equals(
-                key,
-                currentGroup.SelectionKey,
-                StringComparison.Ordinal));
-        if (position < 0 || selectionKeys.Length == 0)
+        int position = 0;
+        int total = 0;
+        string? previous = null;
+        foreach (WorkoutGroup group in activeGroups.OrderBy(group => group.Order))
+        {
+            if (group.SelectionKey != previous) total++;
+            if (group.Id == currentGroup.Id) position = total;
+            previous = group.SelectionKey;
+        }
+        if (position == 0)
         {
             throw new InvalidOperationException(
                 "The current workout group is not in the active workout.");
         }
 
-        return new WorkoutDisplayProgress(position + 1, selectionKeys.Length);
+        return new WorkoutDisplayProgress(position, total);
     }
 
     public static WorkoutExecutionTimeline GetTimeline(

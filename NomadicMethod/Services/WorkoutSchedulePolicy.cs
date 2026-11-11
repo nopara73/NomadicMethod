@@ -17,6 +17,8 @@ public static class WorkoutSchedulePolicy
     private const int FloorChangeCost = 10;
     private const int ExactStationLimit = 12;
 
+    internal const int CircuitOrderVersion = 2;
+
     public readonly record struct Setup(int Station, bool Floor);
 
     public static Setup GetSequenceSetup(Exercise root,
@@ -165,6 +167,30 @@ public static class WorkoutSchedulePolicy
             last = selected;
         }
         return result.ToArray();
+    }
+
+    internal static T[][] GroupIntoCircuits<T>(IReadOnlyList<T> ordered,
+        Func<T, Exercise> root, IReadOnlyDictionary<int, Exercise> exercisesById,
+        WorkoutModifiers modifiers)
+    {
+        Setup[] setups = ordered.Select(item =>
+            GetSequenceSetup(root(item), exercisesById, modifiers)).ToArray();
+        // The router assigns compatible exercises to the same soft station
+        // when the equipment and travel requirements match.
+        var softStations = setups.Where(setup => (setup.Station & SoftSurface) != 0)
+            .Select(setup => setup.Station & ~SoftSurface).ToHashSet();
+        var circuits = new List<List<T>>();
+        Setup? previous = null;
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            Setup setup = setups[i];
+            if (softStations.Contains(setup.Station & ~SoftSurface))
+                setup = setup with { Station = setup.Station | SoftSurface };
+            if (setup != previous) circuits.Add([]);
+            circuits[^1].Add(ordered[i]);
+            previous = setup;
+        }
+        return circuits.Select(circuit => circuit.ToArray()).ToArray();
     }
 
     private sealed record Visit(int Group, int Station, bool StartsOnFloor,

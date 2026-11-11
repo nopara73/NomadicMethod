@@ -3879,12 +3879,11 @@ public partial class MainActivity : Activity
         ResumeRestCountdown();
     }
 
-    private void RenderExecutionTimeline(bool selectUpcomingBlock = false)
+    private void RenderExecutionTimeline(WorkoutGroup? upcomingBlock = null)
     {
         WorkoutExecutionTimeline timeline = WorkoutDisplayPolicy.GetTimeline(
             _sessionService.GetActiveGroups(_state),
-            _currentWorkoutGroup,
-            selectUpcomingBlock);
+            upcomingBlock ?? _currentWorkoutGroup);
         _executionTimeline.SetTimeline(
             timeline.Blocks,
             timeline.SetStartBlockIndices,
@@ -4878,8 +4877,11 @@ public partial class MainActivity : Activity
             Exercise nextExercise = _sessionService.GetSelectedExercise(
                 _state,
                 nextBlock);
-            return $"Rest, {secondsRemaining} seconds. " +
-                $"Next block: {nextExercise.Name}. It starts automatically.";
+            string next = $"Rest, {secondsRemaining} seconds. Next block: {nextExercise.Name}.";
+            return nextBlock.SelectionKey == _currentWorkoutGroup.SelectionKey &&
+                   _sessionService.IsSequenceContinuationBlock(_state, nextBlock)
+                ? next + " It starts automatically."
+                : next;
         }
 
         return $"Rest, {secondsRemaining} seconds. " +
@@ -4901,8 +4903,7 @@ public partial class MainActivity : Activity
         {
             _previewingUpcomingSequenceBlock = false;
         }
-        RenderExecutionTimeline(
-            selectUpcomingBlock: nextBlock is not null);
+        RenderExecutionTimeline(nextBlock);
         UpdateRestPlaybackActionVisual();
         ShowExerciseFeedback(nextBlock is null);
         UpdateRestCountdownText();
@@ -5117,6 +5118,13 @@ public partial class MainActivity : Activity
         WorkoutGroup nextBlock = _sessionService.GetNextGroup(_state)
             ?? throw new InvalidOperationException(
                 "An intermediate sequence block has no following block.");
+        if (nextBlock.SelectionKey != _currentWorkoutGroup.SelectionKey ||
+            !_sessionService.IsSequenceContinuationBlock(_state, nextBlock))
+        {
+            _stateStore.Save(_state);
+            ShowNextExercise();
+            return;
+        }
         int movementDurationMilliseconds =
             MovementPhaseSchedule.TotalDurationSeconds * 1_000;
         _sessionService.PauseMovement(

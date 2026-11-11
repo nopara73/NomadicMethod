@@ -225,9 +225,10 @@ public sealed partial class ExerciseSessionService
         UseWorkoutCatalog(state);
         WorkoutGroup? current = GetNextGroup(state);
         if (current is null) return MinimumWorkoutMinutes;
-        int protectedBlocks = GetActiveGroups(state)
-            .Where(round => round.SelectionKey == current.SelectionKey)
-            .Max(round => round.Order);
+        IReadOnlyList<WorkoutGroup> rounds = GetActiveGroups(state);
+        Dictionary<string, int> protectedSets = GetDurationProtectedSets(state, rounds, current);
+        int protectedBlocks = rounds.Count(round =>
+            round.SetNumber <= protectedSets.GetValueOrDefault(round.SelectionKey));
         return SupportedWorkoutMinutes.First(minutes => minutes >= protectedBlocks);
     }
 
@@ -269,15 +270,18 @@ public sealed partial class ExerciseSessionService
         WorkoutGroup[] priorRounds = GetActiveGroups(state).ToArray();
         SelectedSequencePlacement[] prior = GetScheduleOrderedPlacements(
             state, GetSelectedSequencePlacements(state));
-        string[] lockedIds = prior.TakeWhile(p => p.Anchor.Id != current.SelectionKey)
-            .Select(p => p.Anchor.Id).Append(current.SelectionKey).ToArray();
-        HashSet<string> locked = lockedIds.ToHashSet(StringComparer.Ordinal);
+        Dictionary<string, int> protectedSets = GetDurationProtectedSets(state, priorRounds, current);
+        HashSet<string> locked = protectedSets.Keys.ToHashSet(StringComparer.Ordinal);
         SelectedSequencePlacement[] prefix = prior.Where(p => locked.Contains(p.Anchor.Id)).ToArray();
+        string[] lockedIds = prefix.Select(p => p.Anchor.Id).ToArray();
+        int currentSetEnd = current.Order + current.SequenceBlockCount - current.SequenceBlockIndex - 1;
+        WorkoutGroup[] protectedPrefix = priorRounds.Take(currentSetEnd)
+            .Select(round => round with { SetCount = protectedSets[round.SelectionKey] }).ToArray();
         Dictionary<string, int> lockedExercises = prefix
             .SelectMany(p => p.CoveredGroups.Select(g => (g.Id, RootId: p.Root.Id)))
             .ToDictionary(e => e.Id, e => e.RootId, StringComparer.Ordinal);
         HashSet<string> protectedGroups = lockedExercises.Keys.ToHashSet(StringComparer.Ordinal);
-        int protectedCount = priorRounds.Count(round => locked.Contains(round.SelectionKey));
+        int protectedCount = prefix.Sum(p => protectedSets[p.Anchor.Id] * p.Root.SequenceBlocks.Length);
         int freeMinutes = minutes - protectedCount;
         HashSet<CanonicalMuscleGroup> covered = prefix
             .SelectMany(p => GetSequenceExercises(p.Root))
@@ -302,12 +306,14 @@ public sealed partial class ExerciseSessionService
         var previousCounts = state.ActiveSetCountsBySelectionGroupId;
         var previousExtra = state.ActiveExtraSetSelectionGroupIds;
         var previousOrder = state.ActiveSelectionGroupOrder;
+        var previousSetOrderPrefix = state.ActiveSetOrderPrefix;
         var previousRetained = state.ActiveModifierRetainedSelectionGroupIds;
         var previousSingleDirections = state.ActiveSingleDirectionExerciseIds;
         bool applied = false;
         try
         {
             state.ActiveWorkoutMinutes = minutes;
+            if (UsesCircuits(state)) state.ActiveSetOrderPrefix = GetSetOrderThroughRound(priorRounds, current);
             UpdateSequenceCatalog(state, minutes, prefix.Select(p => p.Root.Id).ToHashSet());
             state.ActiveSimpleRoundSelectionGroupIds = priorRounds
                 .Where(r => r.Id == r.SelectionKey && locked.Contains(r.SelectionKey))
@@ -321,8 +327,9 @@ public sealed partial class ExerciseSessionService
             {
                 state.SelectedExerciseIds = new(previousSelections, StringComparer.Ordinal);
                 state.ActiveSetCountsBySelectionGroupId = new(previousCounts, StringComparer.Ordinal);
+                foreach (var (id, setCount) in protectedSets) state.ActiveSetCountsBySelectionGroupId[id] = setCount;
                 state.ActiveExtraSetSelectionGroupIds = new(previousExtra, StringComparer.Ordinal);
-                state.ActiveSelectionGroupOrder = [];
+                state.ActiveSelectionGroupOrder = lockedIds.ToList();
                 WorkoutGroup[] groups = prefix.SelectMany(p => p.CoveredGroups)
                     .Concat(candidates.Take(count)).DistinctBy(g => g.Id).ToArray();
                 state.ActiveDurationSelectionGroupIds = groups.Select(g => g.Id).ToList();
@@ -338,19 +345,20 @@ public sealed partial class ExerciseSessionService
                         protectedCount - prefix.Sum(p => p.Root.SequenceBlocks.Length), Plan, out groups);
                     ApplyResolvedSelectionGroups(state, groups, protectedGroups);
                     ApplyDistinctLineup(state, groups, lineup, clearChangedProgress: false);
+                    if (UsesCircuits(state)) SetEditedSelectionOrder(state, lockedIds);
                     RebalanceNewExercisesByMuscleBalance(state, locked);
                     SetEditedSelectionOrder(state, lockedIds);
                     ApplyLongWorkoutAllocation(state, ChooseLongWorkoutAllocation(state, locked));
                     ReconcileLineupWithScheduledPhases(state, locked);
                     BroadenRejectedSelectionSlots(state, locked);
                     WorkoutGroup[] resized = GetActiveGroups(state).ToArray();
-                    if (!priorRounds.Take(protectedCount).SequenceEqual(resized.Take(protectedCount)) ||
-                        GetNextGroup(state)?.Id != current.Id)
-                    {
-                        int changed = Enumerable.Range(0, protectedCount).FirstOrDefault(i => priorRounds[i] != resized[i]);
-                        throw new InvalidOperationException($"A duration edit changed protected block {changed + 1}: " +
-                            $"{priorRounds[changed]} -> {resized[changed]}.");
-                    }
+                    bool currentSetsPreserved = priorRounds.Where(round => round.SelectionKey == current.SelectionKey)
+                        .Select(round => round with { Order = 0 })
+                        .SequenceEqual(resized.Where(round => round.SelectionKey == current.SelectionKey)
+                            .Select(round => round with { Order = 0 }));
+                    if (!protectedPrefix.SequenceEqual(resized.Take(protectedPrefix.Length)) ||
+                        !currentSetsPreserved || GetNextGroup(state)?.Id != current.Id)
+                        throw new InvalidOperationException("A duration edit changed protected workout blocks.");
                     applied = true;
                     break;
                 }
@@ -383,6 +391,7 @@ public sealed partial class ExerciseSessionService
             state.ActiveSetCountsBySelectionGroupId = previousCounts;
             state.ActiveExtraSetSelectionGroupIds = previousExtra;
             state.ActiveSelectionGroupOrder = previousOrder;
+            state.ActiveSetOrderPrefix = previousSetOrderPrefix;
             state.ActiveModifierRetainedSelectionGroupIds = previousRetained;
             state.ActiveSingleDirectionExerciseIds = previousSingleDirections;
             UseWorkoutCatalog(state);
@@ -390,14 +399,38 @@ public sealed partial class ExerciseSessionService
         }
     }
 
+    private static Dictionary<string, int> GetDurationProtectedSets(WorkoutState state,
+        IReadOnlyList<WorkoutGroup> rounds, WorkoutGroup current) =>
+        rounds.Where(round => round.Order <= current.Order ||
+                round.SelectionKey == current.SelectionKey || state.Outcomes.ContainsKey(round.Id))
+            .GroupBy(round => round.SelectionKey, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Max(round => round.SetNumber), StringComparer.Ordinal);
+
+    private static List<string> GetSetOrderThroughRound(IReadOnlyList<WorkoutGroup> rounds, WorkoutGroup current) =>
+        rounds.Take(current.Order).Where(round => round.SequenceBlockIndex == 0)
+            .Select(round => round.SelectionKey).ToList();
+
+    private void SetCircuitEditOrder(WorkoutState state, IReadOnlyList<string> priorPrefix, string currentSelectionKey)
+    {
+        string? currentAnchor = GetSelectedSequencePlacements(state).FirstOrDefault(placement =>
+            placement.CoveredGroups.Any(group => group.Id == currentSelectionKey))?.Anchor.Id;
+        state.ActiveSetOrderPrefix = priorPrefix.Select(id => id == currentSelectionKey ? currentAnchor : id)
+            .OfType<string>().ToList();
+        SetEditedSelectionOrder(state, state.ActiveSetOrderPrefix.Distinct(StringComparer.Ordinal).ToArray());
+    }
+
     private void SetEditedSelectionOrder(WorkoutState state, IReadOnlyList<string> prefixOrder)
     {
         SelectedSequencePlacement[] placements = GetSelectedSequencePlacements(state);
-        Exercise? current = placements.FirstOrDefault(p => p.Anchor.Id == prefixOrder.LastOrDefault())?.Root;
-        state.ActiveSelectionGroupOrder = prefixOrder.Concat(WorkoutSchedulePolicy.OrderBySetup(
-                placements.Where(p => !prefixOrder.Contains(p.Anchor.Id)),
-                p => p.Root, p => p.Anchor.Order, _exercisesById, state.ActiveWorkoutModifiers, current,
-                _planningCancellationToken)
-            .Select(p => p.Anchor.Id)).ToList();
+        bool circuit = UsesCircuits(state);
+        string? currentId = circuit ? state.ActiveSetOrderPrefix.LastOrDefault() : prefixOrder.LastOrDefault();
+        Exercise? current = placements.FirstOrDefault(p => p.Anchor.Id == currentId)?.Root;
+        var remaining = circuit ? placements : placements.Where(p => !prefixOrder.Contains(p.Anchor.Id));
+        string[] ordered = WorkoutSchedulePolicy.OrderBySetup(
+                remaining, p => p.Root, p => p.Anchor.Order, _exercisesById,
+                state.ActiveWorkoutModifiers, current, _planningCancellationToken)
+            .Select(p => p.Anchor.Id).ToArray();
+        // A circuit's preserved set prefix is independent of its remaining route.
+        state.ActiveSelectionGroupOrder = circuit ? ordered.ToList() : prefixOrder.Concat(ordered).ToList();
     }
 }

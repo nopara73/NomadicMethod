@@ -8,6 +8,9 @@ import { calculateFitnessProfile, inspectFitnessProfile, FITNESS_EVIDENCE_VERSIO
 
 import "./workout-duration.js";
 
+const CIRCUIT_ORDER_VERSION = 2;
+const SOFT_SURFACE_STATION = 32;
+
 export const SUPPORTED_MINUTES = globalThis.nomadicMethodDuration.minutes;
 export const WORKOUT_MODIFIERS = Object.freeze({
   None: 0,
@@ -1452,20 +1455,18 @@ export function getWorkoutDisplayProgress(activeGroups, currentGroup) {
   if (!Array.isArray(activeGroups) || !currentGroup) {
     throw new TypeError("Workout progress requires active and current groups.");
   }
-  const selectionKeys = [];
-  const seen = new Set();
+  let position = 0, total = 0;
+  let previous = null;
   for (const group of [...activeGroups].sort((left, right) => left.order - right.order)) {
     const key = getSelectionKey(group);
-    if (!seen.has(key)) {
-      seen.add(key);
-      selectionKeys.push(key);
-    }
+    if (key !== previous) total++;
+    if (group.id === currentGroup.id) position = total;
+    previous = key;
   }
-  const position = selectionKeys.indexOf(getSelectionKey(currentGroup));
-  if (position < 0 || selectionKeys.length === 0) {
+  if (position === 0) {
     throw new Error("The current workout group is not in the active workout.");
   }
-  return { position: position + 1, total: selectionKeys.length };
+  return { position, total };
 }
 
 export function getWorkoutBlockAccent(group) {
@@ -1679,6 +1680,7 @@ export function createWorkoutSchedule(
   shareCoverage = false,
   modifiers = WORKOUT_MODIFIERS.None,
   setupOrderVersion = 1,
+  setOrderPrefix = [],
 ) {
   if (!SUPPORTED_MINUTES.includes(minutes)) {
     throw new RangeError("Unsupported workout duration.");
@@ -1714,56 +1716,55 @@ export function createWorkoutSchedule(
       placements,
     );
   const rounds = [];
-  for (const placement of placements) {
+  for (const { placement, setNumber, setCount } of getScheduledSets(
+    placements, setCounts, exerciseMap, modifiers, setupOrderVersion, setOrderPrefix,
+  )) {
     const { root, anchor, coveredGroups } = placement;
-    const setCount = Math.max(1, setCounts.get(anchor.id) ?? 1);
     const blocks = root.sequenceBlocks;
-    for (let setNumber = 1; setNumber <= setCount; setNumber += 1) {
-      for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
-        const block = blocks[blockIndex];
-        const blockExercise = exerciseMap.get(block.exerciseId);
-        const blockGroup = coveredGroups.length === 1
-          ? anchor
-          : coveredGroups.find((group) => group.canonicalGroups.includes(
-              blockExercise?.primaryCanonicalGroup,
-            )) ?? anchor;
-        if (!blockExercise || !blockGroup) {
-          throw new Error(`${anchor.displayName} has an invalid sequence block.`);
-        }
-        if ((simpleRoundSelectionGroupIds === null ? minutes <= 30 :
-            simpleRoundSelectionGroupIds.includes(anchor.id)) &&
-            blocks.length === 1 && setCount === 1) {
-          rounds.push(Object.freeze({
-            ...blockGroup,
-            ...(shareCoverage ? { id: anchor.id, selectionGroupId: anchor.id } : {}),
-            order: rounds.length + 1,
-            ...((block.directionCue ?? "None") !== "None" ||
-                (block.sideCue ?? "None") !== "None" || block.mirrorMedia === true ||
-                (block.mediaSegment ?? "Full") !== "Full" ? {
-              sequenceSideCue: block.sideCue ?? "None",
-              sequenceDirectionCue: block.directionCue ?? "None",
-              mirrorSequenceMedia: block.mirrorMedia === true,
-              sequenceMediaSegment: block.mediaSegment ?? "Full",
-            } : {}),
-          }));
-          continue;
-        }
+    for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
+      const block = blocks[blockIndex];
+      const blockExercise = exerciseMap.get(block.exerciseId);
+      const blockGroup = coveredGroups.length === 1
+        ? anchor
+        : coveredGroups.find((group) => group.canonicalGroups.includes(
+            blockExercise?.primaryCanonicalGroup,
+          )) ?? anchor;
+      if (!blockExercise || !blockGroup) {
+        throw new Error(`${anchor.displayName} has an invalid sequence block.`);
+      }
+      if ((simpleRoundSelectionGroupIds === null ? minutes <= 30 :
+          simpleRoundSelectionGroupIds.includes(anchor.id)) &&
+          blocks.length === 1 && setCount === 1) {
         rounds.push(Object.freeze({
           ...blockGroup,
-          id: `${anchor.id}.set${setNumber}.block${blockIndex + 1}`,
+          ...(shareCoverage ? { id: anchor.id, selectionGroupId: anchor.id } : {}),
           order: rounds.length + 1,
-          selectionGroupId: anchor.id,
-          exerciseOverrideId: block.exerciseId,
-          sequenceBlockIndex: blockIndex,
-          sequenceBlockCount: blocks.length,
-          setNumber,
-          setCount,
-          sequenceSideCue: block.sideCue ?? "None",
-          sequenceDirectionCue: block.directionCue ?? "None",
-          mirrorSequenceMedia: block.mirrorMedia === true,
-          sequenceMediaSegment: block.mediaSegment ?? "Full",
+          ...((block.directionCue ?? "None") !== "None" ||
+              (block.sideCue ?? "None") !== "None" || block.mirrorMedia === true ||
+              (block.mediaSegment ?? "Full") !== "Full" ? {
+            sequenceSideCue: block.sideCue ?? "None",
+            sequenceDirectionCue: block.directionCue ?? "None",
+            mirrorSequenceMedia: block.mirrorMedia === true,
+            sequenceMediaSegment: block.mediaSegment ?? "Full",
+          } : {}),
         }));
+        continue;
       }
+      rounds.push(Object.freeze({
+        ...blockGroup,
+        id: `${anchor.id}.set${setNumber}.block${blockIndex + 1}`,
+        order: rounds.length + 1,
+        selectionGroupId: anchor.id,
+        exerciseOverrideId: block.exerciseId,
+        sequenceBlockIndex: blockIndex,
+        sequenceBlockCount: blocks.length,
+        setNumber,
+        setCount,
+        sequenceSideCue: block.sideCue ?? "None",
+        sequenceDirectionCue: block.directionCue ?? "None",
+        mirrorSequenceMedia: block.mirrorMedia === true,
+        sequenceMediaSegment: block.mediaSegment ?? "Full",
+      }));
     }
   }
   if (rounds.length !== minutes) {
@@ -1772,6 +1773,91 @@ export function createWorkoutSchedule(
     );
   }
   return Object.freeze(rounds);
+}
+
+function getSetCircuits(placements, exercisesById, modifiers, setupOrderVersion) {
+  if (setupOrderVersion !== CIRCUIT_ORDER_VERSION) return placements.map(placement => [placement]);
+  const setups = placements.map(placement => getSequenceSetup(placement.root, exercisesById, modifiers));
+  // Hard-floor-compatible exercises can share the same soft station.
+  const softStations = new Set(setups.filter(setup => setup.station & SOFT_SURFACE_STATION)
+    .map(setup => setup.station & ~SOFT_SURFACE_STATION));
+  const circuits = [];
+  let previousStation, previousFloor;
+  for (let i = 0; i < placements.length; i++) {
+    const setup = setups[i];
+    const station = softStations.has(setup.station & ~SOFT_SURFACE_STATION)
+      ? setup.station | SOFT_SURFACE_STATION : setup.station;
+    if (station !== previousStation || setup.floor !== previousFloor) circuits.push([]);
+    circuits.at(-1).push(placements[i]);
+    previousStation = station;
+    previousFloor = setup.floor;
+  }
+  return circuits;
+}
+
+function* getScheduledSets(placements, setCounts, exercisesById, modifiers, setupOrderVersion, setOrderPrefix) {
+  const emitted = new Map();
+  const count = placement => Math.max(1, setCounts.get(placement.anchor.id) ?? 1);
+  if (setupOrderVersion === CIRCUIT_ORDER_VERSION && setOrderPrefix.length > 0) {
+    const byId = new Map(placements.map(placement => [placement.anchor.id, placement]));
+    for (const id of setOrderPrefix) {
+      const placement = byId.get(id);
+      if (!placement) continue;
+      const setNumber = (emitted.get(id) ?? 0) + 1;
+      const setCount = count(placement);
+      if (setNumber > setCount) continue;
+      emitted.set(id, setNumber);
+      yield { placement, setNumber, setCount };
+    }
+  }
+  for (const circuit of getSetCircuits(placements, exercisesById, modifiers, setupOrderVersion)) {
+    const laps = Math.max(...circuit.map(count));
+    for (let setNumber = 1; setNumber <= laps; setNumber++) {
+      for (const placement of circuit) {
+        const setCount = count(placement);
+        if (setNumber > (emitted.get(placement.anchor.id) ?? 0) && setNumber <= setCount)
+          yield { placement, setNumber, setCount };
+      }
+    }
+  }
+}
+
+function getDurationProtectedSets(state, rounds, current) {
+  const protectedSets = new Map();
+  for (const round of rounds) {
+    const id = getSelectionKey(round);
+    if (round.order <= current.order || id === getSelectionKey(current) || state.outcomes[round.id] !== undefined) {
+      protectedSets.set(id, Math.max(protectedSets.get(id) ?? 0, round.setNumber ?? 1));
+    }
+  }
+  return protectedSets;
+}
+
+function getSetOrderThroughRound(rounds, current) {
+  return rounds.slice(0, current.order).filter(round => (round.sequenceBlockIndex ?? 0) === 0).map(getSelectionKey);
+}
+
+function getPhasesAfterAddingSet(circuits, setCounts, blockCosts, pinnedSets) {
+  const result = new Map();
+  let blocksBeforeCircuit = [...pinnedSets].reduce((sum, [id, count]) => sum + count * blockCosts.get(id), 0);
+  for (const circuit of circuits) {
+    let remainingBlocks = 0;
+    for (let i = 0; i < circuit.length; i++) {
+      const id = circuit[i].anchor.id;
+      const nextSet = setCounts.get(id) + 1;
+      let order = blocksBeforeCircuit + blockCosts.get(id);
+      for (let j = 0; j < circuit.length; j++) {
+        const otherId = circuit[j].anchor.id;
+        const lastSetBefore = j < i ? nextSet : nextSet - 1;
+        order += Math.max(0, Math.min(setCounts.get(otherId), lastSetBefore) -
+          (pinnedSets.get(otherId) ?? 0)) * blockCosts.get(otherId);
+      }
+      result.set(id, getWorkoutExercisePhase(order));
+      remainingBlocks += (setCounts.get(id) - (pinnedSets.get(id) ?? 0)) * blockCosts.get(id);
+    }
+    blocksBeforeCircuit += remainingBlocks;
+  }
+  return result;
 }
 
 function createDefaultWorkoutSetCounts(
@@ -2066,7 +2152,7 @@ export function getSequenceSetup(root, exercisesById, modifiers) {
     if (member.elevationRequired || member.jumpPlatformRequired) station |= 4;
     if (["Room", "Field"].includes(member.locomotionSpace)) station |= 8;
     if (member.locomotionSpace === "Field") station |= 16;
-    if (member.hardFloorCompatibility === "Incompatible") station |= 32;
+    if (member.hardFloorCompatibility === "Incompatible") station |= SOFT_SURFACE_STATION;
     floor ||= !member.onlyFeetTouchGround;
   }
   return { station, floor };
@@ -3889,6 +3975,7 @@ export function createDefaultState() {
     activeExtraSetSelectionGroupIds: [],
     activeSetCountsBySelectionGroupId: {},
     activeSelectionGroupOrder: [],
+    activeSetOrderPrefix: [],
     activeDurationSelectionGroupIds: null,
     activeSimpleRoundSelectionGroupIds: [],
     activeModifierRetainedSelectionGroupIds: [],
@@ -3952,7 +4039,8 @@ function normalizeStateShape(raw) {
     : 0;
   state.activeCoverageAccountingVersion = [1, 2].includes(raw.activeCoverageAccountingVersion)
     ? raw.activeCoverageAccountingVersion : 0;
-  state.activeSetupOrderVersion = raw.activeSetupOrderVersion === 1 ? 1 : 0;
+  state.activeSetupOrderVersion = [1, CIRCUIT_ORDER_VERSION].includes(raw.activeSetupOrderVersion)
+    ? raw.activeSetupOrderVersion : 0;
   state.activeCatalogRevision = Number.isInteger(raw.activeCatalogRevision)
     ? raw.activeCatalogRevision : 0;
   state.activeSingleDirectionExerciseIds = uniquePositiveIntegers(raw.activeSingleDirectionExerciseIds);
@@ -4099,6 +4187,9 @@ function normalizeStateShape(raw) {
   state.activeSelectionGroupOrder = uniqueStrings(
     raw.activeSelectionGroupOrder,
   );
+  state.activeSetOrderPrefix = Array.isArray(raw.activeSetOrderPrefix)
+    ? raw.activeSetOrderPrefix.filter(id => typeof id === "string" && ALL_GROUPS.has(id))
+    : [];
   state.activeDurationSelectionGroupIds = Array.isArray(raw.activeDurationSelectionGroupIds)
     ? uniqueStrings(raw.activeDurationSelectionGroupIds).filter(id => ALL_GROUPS.has(id)) : null;
   state.activeSimpleRoundSelectionGroupIds = uniqueStrings(raw.activeSimpleRoundSelectionGroupIds);
@@ -4425,6 +4516,9 @@ function normalizeWorkoutSessionLog(raw) {
       selectionScoreAtStart: integerOrZero(selection.selectionScoreAtStart),
       sequenceBlockCount: positiveIntegerOrZero(selection.sequenceBlockCount),
       setCount: positiveIntegerOrZero(selection.setCount),
+      ...(Array.isArray(selection.setStartBlockOrders) ? {
+        setStartBlockOrders: uniquePositiveIntegers(selection.setStartBlockOrders),
+      } : {}),
       wasKeptAtWorkoutStart: selection.wasKeptAtWorkoutStart === true,
     })),
     selectionChanges: normalizeObjectArray(session.selectionChanges).map((change) => ({
@@ -4473,6 +4567,9 @@ function normalizeWorkoutSessionLog(raw) {
             selection.sequenceBlockCount,
           ),
           setCount: positiveIntegerOrZero(selection.setCount),
+          ...(Array.isArray(selection.setStartBlockOrders) ? {
+            setStartBlockOrders: uniquePositiveIntegers(selection.setStartBlockOrders),
+          } : {}),
           wasKeptAtWorkoutStart: selection.wasKeptAtWorkoutStart === true,
         })),
     })),
@@ -5039,7 +5136,7 @@ export class WorkoutSession {
 
     this.state.activeCatalogRevision = CURRENT_CATALOG_REVISION;
     this.state.activeCoverageAccountingVersion = 2;
-    this.state.activeSetupOrderVersion = 1;
+    this.state.activeSetupOrderVersion = CIRCUIT_ORDER_VERSION;
     this.updateSequenceCatalog(minutes);
     this.normalizeSlotPreferences();
     const workoutStartedAtUnixMilliseconds = this.getCurrentUnixTimeMilliseconds();
@@ -5066,6 +5163,7 @@ export class WorkoutSession {
     this.state.activeWorkoutIsLightDay =
       (modifiers & WORKOUT_MODIFIERS.Light) !== 0;
     this.state.activeSelectionGroupOrder = [];
+    this.state.activeSetOrderPrefix = [];
     this.state.activeDurationSelectionGroupIds = preparedGroupIds;
     this.state.activeSimpleRoundSelectionGroupIds = preparedGroupIds && minutes <= 30 ? [...preparedGroupIds] : [];
     this.state.activeModifierRetainedSelectionGroupIds = [];
@@ -5315,9 +5413,12 @@ export class WorkoutSession {
 
   getAddedSelectionPhase(placements, allocation, groupId) {
     let blockOrder = 0;
-    for (const placement of this.getScheduleOrderedPlacements(placements)) {
-      blockOrder += placement.root.sequenceBlocks.length * allocation.setCountsBySelectionGroupId.get(placement.anchor.id);
-      if (placement.anchor.id === groupId) return getWorkoutExercisePhase(blockOrder);
+    for (const { placement, setNumber, setCount } of getScheduledSets(
+      this.getScheduleOrderedPlacements(placements), allocation.setCountsBySelectionGroupId, this.exercisesById,
+      this.state.activeWorkoutModifiers, this.state.activeSetupOrderVersion, this.state.activeSetOrderPrefix,
+    )) {
+      blockOrder += placement.root.sequenceBlocks.length;
+      if (placement.anchor.id === groupId && setNumber === setCount) return getWorkoutExercisePhase(blockOrder);
     }
     throw new Error('The additional selection is missing from its proposed schedule.');
   }
@@ -5507,9 +5608,11 @@ export class WorkoutSession {
     this.useWorkoutCatalog();
     const current = this.getNextGroup();
     if (!current) return SUPPORTED_MINUTES[0];
-    const end = Math.max(...this.getActiveGroups()
-      .filter(r => getSelectionKey(r) === getSelectionKey(current)).map(r => r.order));
-    return SUPPORTED_MINUTES.find(minutes => minutes >= end);
+    const rounds = this.getActiveGroups();
+    const protectedSets = getDurationProtectedSets(this.state, rounds, current);
+    const protectedBlocks = rounds.filter(round =>
+      (round.setNumber ?? 1) <= (protectedSets.get(getSelectionKey(round)) ?? 0)).length;
+    return SUPPORTED_MINUTES.find(minutes => minutes >= protectedBlocks);
   }
 
   endActiveWorkout() {
@@ -5540,12 +5643,16 @@ export class WorkoutSession {
     const current = this.getNextGroup();
     const priorRounds = this.getActiveGroups();
     const prior = this.getScheduleOrderedPlacements();
-    const prefix = prior.slice(0, prior.findIndex(p => p.anchor.id === getSelectionKey(current)) + 1);
+    const protectedSets = getDurationProtectedSets(this.state, priorRounds, current);
+    const locked = new Set(protectedSets.keys());
+    const prefix = prior.filter(placement => locked.has(placement.anchor.id));
     const lockedIds = prefix.map(p => p.anchor.id);
-    const locked = new Set(lockedIds);
+    const currentSetEnd = current.order + (current.sequenceBlockCount ?? 1) - (current.sequenceBlockIndex ?? 0) - 1;
+    const protectedPrefix = priorRounds.slice(0, currentSetEnd).map(round =>
+      round.setCount === undefined ? round : { ...round, setCount: protectedSets.get(getSelectionKey(round)) });
     const lockedExercises = new Map(prefix.flatMap(p => p.coveredGroups.map(g => [g.id, p.root.id])));
     const protectedGroups = new Set(lockedExercises.keys());
-    const protectedCount = priorRounds.filter(r => locked.has(getSelectionKey(r))).length;
+    const protectedCount = prefix.reduce((count, p) => count + protectedSets.get(p.anchor.id) * p.root.sequenceBlocks.length, 0);
     const freeMinutes = minutes - protectedCount;
     const covered = new Set(prefix.flatMap(p => this.getSequenceExercises(p.root)
       .flatMap(e => [e.primaryCanonicalGroup, ...e.secondaryCanonicalGroups])));
@@ -5567,11 +5674,14 @@ export class WorkoutSession {
       activeSetCountsBySelectionGroupId: this.state.activeSetCountsBySelectionGroupId,
       activeExtraSetSelectionGroupIds: this.state.activeExtraSetSelectionGroupIds,
       activeSelectionGroupOrder: this.state.activeSelectionGroupOrder,
+      activeSetOrderPrefix: this.state.activeSetOrderPrefix,
       activeModifierRetainedSelectionGroupIds: this.state.activeModifierRetainedSelectionGroupIds,
       activeSingleDirectionExerciseIds: this.state.activeSingleDirectionExerciseIds,
     };
     try {
       this.state.activeWorkoutMinutes = minutes;
+      if (this.state.activeSetupOrderVersion === CIRCUIT_ORDER_VERSION)
+        this.state.activeSetOrderPrefix = getSetOrderThroughRound(priorRounds, current);
       this.updateSequenceCatalog(minutes, new Set(prefix.map(p => p.root.id)));
       this.state.activeSimpleRoundSelectionGroupIds = priorRounds
         .filter(r => r.id === getSelectionKey(r) && locked.has(getSelectionKey(r)))
@@ -5582,9 +5692,11 @@ export class WorkoutSession {
       const maximumCount = Math.min(freeMinutes, candidates.length, 63 - protectedGroups.size);
       for (let count = maximumCount; count >= (freeMinutes > 0 ? 1 : 0); count--) {
         this.state.selectedExerciseIds = { ...before.selectedExerciseIds };
-        this.state.activeSetCountsBySelectionGroupId = { ...before.activeSetCountsBySelectionGroupId };
+        this.state.activeSetCountsBySelectionGroupId = {
+          ...before.activeSetCountsBySelectionGroupId, ...Object.fromEntries(protectedSets),
+        };
         this.state.activeExtraSetSelectionGroupIds = [...before.activeExtraSetSelectionGroupIds];
-        this.state.activeSelectionGroupOrder = [];
+        this.state.activeSelectionGroupOrder = [...lockedIds];
         let groups = [...prefix.flatMap(p => p.coveredGroups), ...candidates.slice(0, count)];
         this.state.activeDurationSelectionGroupIds = [...new Set(groups.map(g => g.id))];
         try {
@@ -5600,13 +5712,17 @@ export class WorkoutSession {
           const lineup = resolved.lineup;
           this.applyResolvedSelectionGroups(groups, protectedGroups);
           this.applyDistinctLineup(groups, lineup, false);
+          if (this.state.activeSetupOrderVersion === CIRCUIT_ORDER_VERSION) this.setEditedSelectionOrder(lockedIds);
           this.rebalanceNewExercisesByMuscleBalance(locked);
           this.setEditedSelectionOrder(lockedIds);
           this.applyLongWorkoutAllocation(this.chooseLongWorkoutAllocation(locked));
           this.reconcileLineupWithScheduledPhases(locked);
           this.broadenRejectedSelectionSlots(locked);
-          if (JSON.stringify(priorRounds.slice(0, protectedCount)) !==
-              JSON.stringify(this.getActiveGroups().slice(0, protectedCount)) ||
+          const resized = this.getActiveGroups();
+          const currentSets = rounds => rounds.filter(round => getSelectionKey(round) === getSelectionKey(current))
+            .map(({ order, ...round }) => round);
+          if (JSON.stringify(protectedPrefix) !== JSON.stringify(resized.slice(0, protectedPrefix.length)) ||
+              JSON.stringify(currentSets(priorRounds)) !== JSON.stringify(currentSets(resized)) ||
               this.getNextGroup()?.id !== current.id) {
             throw new Error("A duration edit changed protected workout blocks.");
           }
@@ -5629,13 +5745,23 @@ export class WorkoutSession {
     }
   }
 
+  setCircuitEditOrder(priorPrefix, currentSelectionKey) {
+    const currentAnchor = this.getSelectedSequencePlacements().find(placement =>
+      placement.coveredGroups.some(group => group.id === currentSelectionKey))?.anchor.id;
+    this.state.activeSetOrderPrefix = priorPrefix.map(id => id === currentSelectionKey ? currentAnchor : id)
+      .filter(Boolean);
+    this.setEditedSelectionOrder([...new Set(this.state.activeSetOrderPrefix)]);
+  }
+
   setEditedSelectionOrder(prefixOrder) {
     const placements = this.getSelectedSequencePlacements();
-    const current = placements.find(p => p.anchor.id === prefixOrder.at(-1))?.root ?? null;
-    this.state.activeSelectionGroupOrder = [...prefixOrder,
-      ...orderPlacementsBySetup(placements.filter(p => !prefixOrder.includes(p.anchor.id)),
-        this.exercisesById, this.state.activeWorkoutModifiers, current)
-        .map(p => p.anchor.id)];
+    const circuit = this.state.activeSetupOrderVersion === CIRCUIT_ORDER_VERSION;
+    const currentId = circuit ? this.state.activeSetOrderPrefix.at(-1) : prefixOrder.at(-1);
+    const current = placements.find(p => p.anchor.id === currentId)?.root ?? null;
+    const remaining = circuit ? placements : placements.filter(p => !prefixOrder.includes(p.anchor.id));
+    const ordered = orderPlacementsBySetup(remaining, this.exercisesById,
+      this.state.activeWorkoutModifiers, current).map(p => p.anchor.id);
+    this.state.activeSelectionGroupOrder = circuit ? ordered : [...prefixOrder, ...ordered];
   }
 
   reconfigureActiveWorkout(modifiers, currentWorkoutGroupId) {
@@ -5703,20 +5829,32 @@ export class WorkoutSession {
       (placement) => placement.coveredGroups.map((group) =>
         [group.id, placement.root.id]),
     ));
-    const lockedSetCountsBySelectionGroupId = new Map(lockedPlacements.map(
-      (placement) => [
-        placement.anchor.id,
-        this.state.activeSetCountsBySelectionGroupId[placement.anchor.id] ?? 1,
-      ],
-    ));
+    const circuit = this.state.activeSetupOrderVersion === CIRCUIT_ORDER_VERSION;
+    const incompatibleLocked = circuit ? lockedPlacements.filter(placement => this.getSequenceExercises(placement.root)
+      .some(member => !this.isCompatibleWithModifiers(member, modifiers))) : [];
+    const incompatibleAnchors = new Set(incompatibleLocked.map(placement => placement.anchor.id));
+    const lockedSetCountsBySelectionGroupId = new Map(lockedPlacements.map(placement => [
+      placement.anchor.id,
+      incompatibleAnchors.has(placement.anchor.id)
+        ? Math.max(...priorActiveRounds.filter(round => getSelectionKey(round) === placement.anchor.id &&
+          (this.state.outcomes[round.id] !== undefined || round.id === currentRound.id)).map(round => round.setNumber ?? 1))
+        : this.state.activeSetCountsBySelectionGroupId[placement.anchor.id] ?? 1,
+    ]));
+    let circuitPrefix = circuit ? getSetOrderThroughRound(priorActiveRounds, currentRound) : null;
+    if (circuitPrefix && !preserveCompletedCurrentSelection) {
+      const id = getSelectionKey(currentRound);
+      circuitPrefix = [...circuitPrefix.slice(0, -1).filter(key => key !== id), id];
+    }
     const protectedBaseGroupIds = new Set(lockedExerciseIdsByGroup.keys());
     let selectionGroups = this.getSelectionGroups(
       modifiers,
       protectedBaseGroupIds,
     );
-    const retainedUnavailableSelectionGroupIds = selectionGroups
-      .filter((group) => !isSelectionGroupAvailable(group, modifiers, this.state.activeCatalogRevision))
-      .map((group) => group.id);
+    const retainedUnavailableSelectionGroupIds = [...new Set([
+      ...selectionGroups.filter(group => !isSelectionGroupAvailable(group, modifiers, this.state.activeCatalogRevision))
+        .map(group => group.id),
+      ...incompatibleLocked.flatMap(placement => placement.coveredGroups.map(group => group.id)),
+    ])];
     let currentSelectionGroupAvailable = selectionGroups.some((group) =>
       group.id === getSelectionKey(currentRound));
     const chooseReconfiguredLineup = (geometry) => {
@@ -5766,6 +5904,7 @@ export class WorkoutSession {
       ...this.state.activeExtraSetSelectionGroupIds,
     ];
     const selectionOrderBefore = [...this.state.activeSelectionGroupOrder];
+    const setOrderPrefixBefore = this.state.activeSetOrderPrefix;
     const retainedSelectionGroupsBefore = [
       ...this.state.activeModifierRetainedSelectionGroupIds,
     ];
@@ -5791,9 +5930,10 @@ export class WorkoutSession {
           : null;
       this.applyResolvedSelectionGroups(selectionGroups, protectedBaseGroupIds);
       this.applyDistinctLineup(selectionGroups, replannedLineup, false);
-      this.updateSelectionOrderAfterReconfiguration(priorOrderedPlacements, getSelectionKey(currentRound));
+      Object.assign(this.state.activeSetCountsBySelectionGroupId, Object.fromEntries(lockedSetCountsBySelectionGroupId));
+      this.updateSelectionOrderAfterReconfiguration(priorOrderedPlacements, getSelectionKey(currentRound), circuitPrefix);
       this.rebalanceNewExercisesByMuscleBalance(lockedSelectionGroupIds);
-      this.updateSelectionOrderAfterReconfiguration(priorOrderedPlacements, getSelectionKey(currentRound));
+      this.updateSelectionOrderAfterReconfiguration(priorOrderedPlacements, getSelectionKey(currentRound), circuitPrefix);
       this.applyLongWorkoutAllocation(this.chooseLongWorkoutAllocation(
         lockedSelectionGroupIds,
       ));
@@ -5879,6 +6019,7 @@ export class WorkoutSession {
       this.state.activeSetCountsBySelectionGroupId = setCountsBefore;
       this.state.activeExtraSetSelectionGroupIds = extraSetGroupsBefore;
       this.state.activeSelectionGroupOrder = selectionOrderBefore;
+      this.state.activeSetOrderPrefix = setOrderPrefixBefore;
       this.state.activeModifierRetainedSelectionGroupIds =
         retainedSelectionGroupsBefore;
       this.state.outcomes = outcomesBefore;
@@ -5947,7 +6088,11 @@ export class WorkoutSession {
     );
   }
 
-  updateSelectionOrderAfterReconfiguration(priorOrderedPlacements, currentSelectionKey) {
+  updateSelectionOrderAfterReconfiguration(priorOrderedPlacements, currentSelectionKey, circuitPrefix = null) {
+    if (circuitPrefix) {
+      this.setCircuitEditOrder(circuitPrefix, currentSelectionKey);
+      return;
+    }
     const priorRankByWorkoutGroupId = new Map(priorOrderedPlacements.flatMap(
       (placement, rank) => placement.coveredGroups.map((group) =>
         [group.id, rank]),
@@ -5994,6 +6139,7 @@ export class WorkoutSession {
       this.state.activeCoverageAccountingVersion > 0,
       this.state.activeWorkoutModifiers,
       this.state.activeSetupOrderVersion,
+      this.state.activeSetOrderPrefix,
     );
   }
 
@@ -6031,21 +6177,15 @@ export class WorkoutSession {
 
   isIntermediateSequenceBlock(group) {
     this.useWorkoutCatalog();
-    return this.getNextSequenceBlock(group) !== null;
+    return Boolean(group && !isFinalSequenceRound(group));
   }
 
   getNextSequenceBlock(group) {
     this.useWorkoutCatalog();
-    const activeGroups = this.getActiveGroups();
-    const groupIndex = activeGroups.findIndex((activeGroup) =>
-      activeGroup.id === group?.id);
-    if (groupIndex < 0 || groupIndex + 1 >= activeGroups.length) {
-      return null;
-    }
-    const nextGroup = activeGroups[groupIndex + 1];
-    return getSelectionKey(nextGroup) === getSelectionKey(group)
-      ? nextGroup
-      : null;
+    if (!group || isFinalSequenceRound(group)) return null;
+    // Preview the next scheduled exercise, even across a circuit transition.
+    return this.getActiveGroups().find(round => round.order > group.order &&
+      this.state.outcomes[round.id] === undefined) ?? null;
   }
 
   isSequenceContinuationBlock(group) {
@@ -6092,9 +6232,12 @@ export class WorkoutSession {
 
     this.orderFreshCandidates(group, candidates, candidate => candidate.exercise);
     const selected = candidates[0];
+    const circuitPrefix = this.state.activeSetupOrderVersion === CIRCUIT_ORDER_VERSION
+      ? getSetOrderThroughRound(this.getActiveGroups(), group) : null;
 
     for (const [groupId, exerciseId] of selected.assignments)
       this.state.selectedExerciseIds[this.getSelectionStorageKey(groupId, this.state.activeWorkoutModifiers)] = exerciseId;
+    if (circuitPrefix) this.setCircuitEditOrder(circuitPrefix, selectionGroupId);
     this.recordWorkoutSelectionChange(
       selectionGroupId,
       this.getExercisePhase(group),
@@ -6226,6 +6369,8 @@ export class WorkoutSession {
       }
     }
     const candidates = [];
+    const circuitPrefix = this.state.activeSetupOrderVersion === CIRCUIT_ORDER_VERSION
+      ? getSetOrderThroughRound(activeRounds, currentRound) : null;
     for (const exercise of this.exercises) {
       if (
         !fitnessEligibility.get(exercise.id) ||
@@ -6254,6 +6399,8 @@ export class WorkoutSession {
         startedSelectionGroupIds,
         rejectedExerciseIds,
         assignments,
+        circuitPrefix,
+        selectionGroupId,
       );
       if (allocation) {
         candidates.push({
@@ -6271,8 +6418,12 @@ export class WorkoutSession {
     candidate,
     startedSelectionGroupIds,
     rejectedExerciseIds,
-    replacementAssignments = null,
+    replacementAssignments,
+    circuitPrefix,
+    currentSelectionKey,
   ) {
+    const previousOrder = this.state.activeSelectionGroupOrder;
+    const previousSetOrderPrefix = this.state.activeSetOrderPrefix;
     const previousExerciseIds = new Map(coveredGroups.map((group) => {
       const selectionStorageKey = this.getSelectionStorageKey(
         group.id,
@@ -6285,16 +6436,19 @@ export class WorkoutSession {
     const previousSlotKeeps = this.getKeptRootIdsForSlot(selectionGroupId);
     for (const group of coveredGroups)
       this.state.selectedExerciseIds[this.getSelectionStorageKey(group.id, this.state.activeWorkoutModifiers)] =
-        replacementAssignments?.get(group.id) ?? candidate.id;
+        replacementAssignments.get(group.id) ?? candidate.id;
     this.removeSequenceKeep(
       selectionGroupId,
       this.exercisesById.get([...rejectedExerciseIds][0]),
     );
     try {
+      if (circuitPrefix) this.setCircuitEditOrder(circuitPrefix, currentSelectionKey);
       return this.chooseLongWorkoutAllocation(startedSelectionGroupIds);
     } catch {
       return null;
     } finally {
+      this.state.activeSelectionGroupOrder = previousOrder;
+      this.state.activeSetOrderPrefix = previousSetOrderPrefix;
       for (const [selectionStorageKey, previousExerciseId] of previousExerciseIds) {
         this.state.selectedExerciseIds[selectionStorageKey] = previousExerciseId;
       }
@@ -6942,8 +7096,7 @@ export class WorkoutSession {
   normalizeActiveModifierTransitionProtection() {
     const protectedSelectionGroupId =
       this.state.activeModifierProtectedSelectionGroupId;
-    if (!protectedSelectionGroupId ||
-        this.pendingRestMatchesSelectionGroup(protectedSelectionGroupId)) {
+    if (!protectedSelectionGroupId || this.hasProtectedModifierCheckpoint(protectedSelectionGroupId)) {
       return;
     }
 
@@ -6980,8 +7133,18 @@ export class WorkoutSession {
         .filter((rootExerciseId) =>
           Number.isInteger(rootExerciseId) && rootExerciseId > 0) ?? [],
     );
-    const protectedSelectionGroupId =
-      this.state.activeModifierProtectedSelectionGroupId;
+    const circuit = this.state.activeSetupOrderVersion === CIRCUIT_ORDER_VERSION;
+    if (circuit) {
+      for (const anchorId of Object.keys(this.state.activeSetCountsBySelectionGroupId)) {
+        const rootId = this.state.selectedExerciseIds[this.getSelectionStorageKey(anchorId, this.state.activeWorkoutModifiers)];
+        if (this.hasCompletedCircuitSelection(anchorId, rootId)) completedRootIds.add(rootId);
+      }
+    }
+    const protectedSelectionGroupId = this.state.activeModifierProtectedSelectionGroupId;
+    const hasProtectedCheckpoint = protectedSelectionGroupId && this.hasProtectedModifierCheckpoint(protectedSelectionGroupId);
+    const protectedRootId = circuit && hasProtectedCheckpoint
+      ? this.state.selectedExerciseIds[this.getSelectionStorageKey(protectedSelectionGroupId, this.state.activeWorkoutModifiers)]
+      : null;
     const validGroupIds = new Set(this.state.activeDurationSelectionGroupIds ?? getResolution(
       this.state.activeWorkoutMinutes > 30
         ? 30
@@ -6997,8 +7160,8 @@ export class WorkoutSession {
         ];
         return validGroupIds.has(groupId) &&
           (completedRootIds.has(selectedRootId) ||
-           (groupId === protectedSelectionGroupId &&
-            this.pendingRestMatchesSelectionGroup(protectedSelectionGroupId)));
+           (hasProtectedCheckpoint && (groupId === protectedSelectionGroupId ||
+            (protectedRootId > 0 && selectedRootId === protectedRootId))));
       });
   }
 
@@ -8528,9 +8691,6 @@ export class WorkoutSession {
       kept: this.isSequenceKept(placement.anchor.id, placement.root),
     }));
     const repeatableCosts = [...new Set(repeatableMetadata.map(({ cost }) => cost))];
-    const scheduleOrderedPlacements = this.getScheduleOrderedPlacements(
-      rankedPlacements,
-    );
     // Fillability depends only on the available sequence lengths. Build the
     // unbounded-knapsack table once instead of rebuilding it for every
     // candidate in every added set.
@@ -8555,6 +8715,17 @@ export class WorkoutSession {
         }
       }
     }
+    const setCircuits = hasPhaseScoreAdjustments
+      ? getSetCircuits(this.getScheduleOrderedPlacements(rankedPlacements), this.exercisesById,
+        this.state.activeWorkoutModifiers, this.state.activeSetupOrderVersion)
+      : [];
+    const pinnedSets = new Map();
+    if (hasPhaseScoreAdjustments && this.state.activeSetupOrderVersion === CIRCUIT_ORDER_VERSION) {
+      for (const id of this.state.activeSetOrderPrefix) {
+        const count = (pinnedSets.get(id) ?? 0) + 1;
+        if (count <= (setCountsBySelectionGroupId.get(id) ?? 0)) pinnedSets.set(id, count);
+      }
+    }
     const accountForSharedLoad = this.state.activeCoverageAccountingVersion > 0;
     const scheduledLoad = new Map();
     const addedLoadByRoot = new Map(rankedPlacements.map(placement => [placement.root.id,
@@ -8569,23 +8740,9 @@ export class WorkoutSession {
     const addedRegionalLoadByRoot = new Map(rankedPlacements.map(p => [p.root.id, this.getSequenceMuscleLoad(p.root).regional]));
     const difficultyDeclined = difficultyDeclinedMovements ?? this.getDifficultyDeclinedMovementIds();
     while (remainingMinutes > 0) {
-      // Compute every candidate's next-set phase in one prefix scan. The old
-      // comparator rescanned the entire schedule for both sides of every sort
-      // comparison, which made long-workout rebalancing needlessly cubic.
-      let phaseAfterAddingSetByGroupId = null;
-      if (hasPhaseScoreAdjustments) {
-        phaseAfterAddingSetByGroupId = new Map();
-        let finalBlockOrder = 0;
-        for (const placement of scheduleOrderedPlacements) {
-          const groupId = placement.anchor.id;
-          const cost = blockCostByGroup.get(groupId);
-          finalBlockOrder += cost * setCountsBySelectionGroupId.get(groupId);
-          phaseAfterAddingSetByGroupId.set(
-            groupId,
-            getWorkoutExercisePhase(finalBlockOrder + cost),
-          );
-        }
-      }
+      const phaseAfterAddingSetByGroupId = hasPhaseScoreAdjustments
+        ? getPhasesAfterAddingSet(setCircuits, setCountsBySelectionGroupId, blockCostByGroup, pinnedSets)
+        : null;
 
       let selectedMetadata = null;
       let selectedScore = Number.MIN_SAFE_INTEGER;
@@ -9764,8 +9921,27 @@ export class WorkoutSession {
       ] === root.id,
     );
     return coversRetainedGroup &&
-      (this.state.activeWorkoutSession?.decisions ?? []).some((decision) =>
-        decision.rootExerciseId === root.id);
+      ((this.state.activeWorkoutSession?.decisions ?? []).some(decision => decision.rootExerciseId === root.id) ||
+       (this.state.activeSetupOrderVersion === CIRCUIT_ORDER_VERSION &&
+        Object.keys(this.state.activeSetCountsBySelectionGroupId).some(anchorId =>
+          this.hasCompletedCircuitSelection(anchorId, root.id))));
+  }
+
+  hasCompletedCircuitSelection(anchorId, rootId) {
+    const root = this.exercisesById.get(rootId);
+    if (!root || this.state.selectedExerciseIds[this.getSelectionStorageKey(anchorId, this.state.activeWorkoutModifiers)] !== rootId)
+      return false;
+    const sets = this.state.activeSetCountsBySelectionGroupId[anchorId] ?? 1;
+    const blocks = root.sequenceBlocks.length;
+    return Object.hasOwn(this.state.outcomes, anchorId + ".set" + sets + ".block" + blocks) ||
+      (sets === 1 && blocks === 1 && Object.hasOwn(this.state.outcomes, anchorId));
+  }
+
+  hasProtectedModifierCheckpoint(selectionGroupId) {
+    return this.pendingRestMatchesSelectionGroup(selectionGroupId) ||
+      (this.state.activeSetupOrderVersion === CIRCUIT_ORDER_VERSION &&
+       this.state.activeSetOrderPrefix.at(-1) === selectionGroupId &&
+       this.state.pendingMovementGroupId?.startsWith(selectionGroupId + ".set") === true);
   }
 
   pendingRestMatchesSelectionGroup(selectionGroupId) {
@@ -10025,15 +10201,6 @@ export class WorkoutSession {
     const normalizedKeptExerciseIdsAtStart = uniquePositiveIntegers(
       keptExerciseIdsAtStart,
     ).sort((left, right) => left - right);
-    const setCounts = this.getEffectiveSetCounts();
-    const scheduleOrderedPlacements = this.getScheduleOrderedPlacements();
-    const finalBlockOrderBySelectionGroupId = new Map();
-    for (const group of this.createActiveWorkoutSchedule(setCounts)) {
-      finalBlockOrderBySelectionGroupId.set(
-        getSelectionKey(group),
-        group.order,
-      );
-    }
     const session = {
       sessionId,
       startedAtUnixMilliseconds,
@@ -10053,27 +10220,7 @@ export class WorkoutSession {
             [...rootIds].sort((left, right) => left - right),
           ]),
       ),
-      initialSelections: scheduleOrderedPlacements
-        .map((placement) => ({
-          selectionGroupId: placement.anchor.id,
-          coveredWorkoutGroupIds: [...placement.coveredGroups]
-            .sort((left, right) => left.order - right.order)
-            .map((group) => group.id),
-          rootExerciseId: placement.root.id,
-          rootExerciseName: placement.root.name,
-          selectionScoreAtStart: this.getSelectionScore(
-            placement.root,
-            getWorkoutExercisePhase(
-              finalBlockOrderBySelectionGroupId.get(placement.anchor.id),
-            ),
-          ),
-          sequenceBlockCount: placement.root.sequenceBlocks.length,
-          setCount: Math.max(1, setCounts.get(placement.anchor.id) ?? 1),
-          wasKeptAtWorkoutStart: this.isSequenceKept(
-            placement.anchor.id,
-            placement.root,
-          ),
-        })),
+      initialSelections: this.createCurrentSelectionSnapshots(),
       selectionChanges: [],
       modifierChanges: [],
       durationChanges: [],
@@ -10194,11 +10341,14 @@ export class WorkoutSession {
     });
   }
 
-  createCurrentSelectionSnapshots(session) {
+  createCurrentSelectionSnapshots(session = null) {
     const setCounts = this.getEffectiveSetCounts();
-    const finalBlockOrderBySelectionGroupId = new Map();
+    const scheduledBlocksBySelection = new Map();
     for (const group of this.createActiveWorkoutSchedule(setCounts)) {
-      finalBlockOrderBySelectionGroupId.set(getSelectionKey(group), group.order);
+      const id = getSelectionKey(group);
+      const blocks = scheduledBlocksBySelection.get(id) ?? [];
+      blocks.push(group);
+      scheduledBlocksBySelection.set(id, blocks);
     }
     return this.getScheduleOrderedPlacements().map((placement) => ({
       selectionGroupId: placement.anchor.id,
@@ -10210,16 +10360,18 @@ export class WorkoutSession {
       selectionScoreAtStart: this.getSelectionScore(
         placement.root,
         getWorkoutExercisePhase(
-          finalBlockOrderBySelectionGroupId.get(placement.anchor.id),
+          scheduledBlocksBySelection.get(placement.anchor.id).at(-1).order,
         ),
       ),
       sequenceBlockCount: placement.root.sequenceBlocks.length,
       setCount: Math.max(1, setCounts.get(placement.anchor.id) ?? 1),
-      wasKeptAtWorkoutStart: this.wasSequenceKeptAtWorkoutStart(
-        session,
-        placement.anchor.id,
-        placement.root,
-      ),
+      ...(this.state.activeSetupOrderVersion === CIRCUIT_ORDER_VERSION ? {
+        setStartBlockOrders: scheduledBlocksBySelection.get(placement.anchor.id)
+          .filter(round => (round.sequenceBlockIndex ?? 0) === 0).map(round => round.order),
+      } : {}),
+      wasKeptAtWorkoutStart: session
+        ? this.wasSequenceKeptAtWorkoutStart(session, placement.anchor.id, placement.root)
+        : this.isSequenceKept(placement.anchor.id, placement.root),
     }));
   }
 
@@ -10297,6 +10449,7 @@ export class WorkoutSession {
     this.state.activeExtraSetSelectionGroupIds = [];
     this.state.activeSetCountsBySelectionGroupId = {};
     this.state.activeSelectionGroupOrder = [];
+    this.state.activeSetOrderPrefix = [];
     this.state.activeModifierRetainedSelectionGroupIds = [];
     this.state.activeModifierProtectedSelectionGroupId = null;
     this.state.activeDirectionPartnerExerciseIds = {};

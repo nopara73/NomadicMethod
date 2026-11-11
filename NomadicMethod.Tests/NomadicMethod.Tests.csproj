@@ -164,5 +164,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\web\tests\fixtures\setup-order-cases.json" Link="Assets\setup-order-cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\web\tests\fixtures\circuit-schedule.json" Link="Assets\circuit-schedule.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

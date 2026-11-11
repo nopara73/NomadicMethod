@@ -1984,7 +1984,7 @@ test("mid-workout modifier changes replace incompatible current movement and rep
   assert.ok(session.getActiveGroups()
     .filter((group) => session.state.outcomes[group.id] === undefined)
     .every((group) => session.getSelectedExercise(group).wallRequired === false));
-  assert.deepEqual(session.state.activeSelectionGroupOrder, initialSelectionGroups);
+  assert.deepEqual([...new Set(session.getActiveGroups().map(getSelectionKey))], initialSelectionGroups);
 
   const change = session.state.activeWorkoutSession.modifierChanges[0];
   assert.equal(session.state.activeWorkoutSession.modifierChanges.length, 1);
@@ -2732,7 +2732,7 @@ for (const response of ["x", "easy"]) test(`${response}: a warmup downvote resel
   assert.notEqual(session.getSelectedExercise(session.getActiveGroups()[0]).id, rejectedId);
 });
 
-test("demand-ordered warmup uses its actual phase when selecting next workout", () => {
+test("a circuit selection uses the phase of its final set", () => {
   const groups = RESOLUTIONS.get(30).groups;
   const target = groups.find((group) => group.id === "r30.spinal-extensors");
   const rejected = exercise(
@@ -2779,7 +2779,7 @@ test("demand-ordered warmup uses its actual phase when selecting next workout", 
     ]),
   );
   state.exerciseScoreAdjustmentsByPhase = {
-    [WORKOUT_EXERCISE_PHASE.Warmup]: { [rejected.id]: -1 },
+    [WORKOUT_EXERCISE_PHASE.PeakPerformance]: { [rejected.id]: -1 },
   };
   const session = new WorkoutSession(
     [rejected, alternative, ...fixedExercises],
@@ -2790,12 +2790,11 @@ test("demand-ordered warmup uses its actual phase when selecting next workout", 
   session.startWorkout(60, WORKOUT_MODIFIERS.None);
 
   assert.equal(session.state.selectedExerciseIds[target.id], alternative.id);
-  const finalTargetBlock = session.getActiveGroups()
-    .filter((group) => getSelectionKey(group) === target.id)
-    .at(-1);
+  const targetBlocks = session.getActiveGroups().filter(group => getSelectionKey(group) === target.id);
+  assert.equal(getWorkoutExercisePhase(targetBlocks[0].order), WORKOUT_EXERCISE_PHASE.Warmup);
   assert.equal(
-    getWorkoutExercisePhase(finalTargetBlock.order),
-    WORKOUT_EXERCISE_PHASE.Warmup,
+    getWorkoutExercisePhase(targetBlocks.at(-1).order),
+    WORKOUT_EXERCISE_PHASE.PeakPerformance,
   );
 });
 
@@ -6259,16 +6258,15 @@ test("one keep decision is available only after the final sequence block", () =>
     () => session.recordOutcome(sequenceRounds[0], true),
     /final block/,
   );
-  for (const round of sequenceRounds.slice(0, -1)) {
-    assert.equal(session.getNextGroup().id, round.id);
-    assert.equal(session.isIntermediateSequenceBlock(round), true);
-    assert.equal(
-      session.getNextSequenceBlock(round).id,
-      sequenceRounds[sequenceRounds.indexOf(round) + 1].id,
-    );
-    session.advanceSequence(round);
-  }
   const decisionRound = sequenceRounds.at(-1);
+  for (let round = session.getNextGroup(); round.id !== decisionRound.id; round = session.getNextGroup()) {
+    if (session.isIntermediateSequenceBlock(round)) {
+      assert.equal(session.getNextSequenceBlock(round).id, session.getActiveGroups()[round.order].id);
+      session.advanceSequence(round);
+    } else {
+      session.recordOutcome(round, true);
+    }
+  }
   assert.equal(session.getNextGroup().id, decisionRound.id);
   assert.equal(session.getNextSequenceBlock(decisionRound), null);
   assert.equal(isFinalSequenceRound(decisionRound), true);
@@ -9957,6 +9955,7 @@ function startSavedRepeatedWorkout(session, minutes, modifiers) {
   session.prepareWorkout(minutes, modifiers);
   session.state.selectedExerciseIds = selections;
   session.state.activeCoverageAccountingVersion = 1;
+  session.state.activeSetupOrderVersion = 1;
   session.state.activeDurationSelectionGroupIds = null;
   session.state.activeSetCountsBySelectionGroupId = {};
   session.state.activeExtraSetSelectionGroupIds = [];

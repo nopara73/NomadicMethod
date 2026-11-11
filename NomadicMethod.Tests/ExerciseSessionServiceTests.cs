@@ -671,7 +671,8 @@ public sealed class ExerciseSessionServiceTests
                 !state.Outcomes.ContainsKey(group.Id)),
             group => Assert.False(
                 service.GetSelectedExercise(state, group).WallRequired));
-        Assert.Equal(initialSelectionGroups, state.ActiveSelectionGroupOrder);
+        Assert.Equal(initialSelectionGroups, service.GetActiveGroups(state)
+            .Select(round => round.SelectionKey).Distinct());
 
         WorkoutModifierChangeLog change = Assert.Single(
             state.ActiveWorkoutSession.ModifierChanges);
@@ -1363,7 +1364,7 @@ public sealed class ExerciseSessionServiceTests
     }
 
     [Fact]
-    public void DemandOrderedWarmupUsesItsActualPhaseWhenSelectingNextWorkout()
+    public void CircuitSelectionUsesThePhaseOfItsFinalSet()
     {
         WorkoutGroup[] groups = MassGroupingTaxonomy
             .GetResolution(30)
@@ -1404,7 +1405,7 @@ public sealed class ExerciseSessionServiceTests
             KeptExerciseRootIdsBySelectionGroupId = keeps,
             ExerciseScoreAdjustmentsByPhase = new()
             {
-                [WorkoutExercisePhase.Warmup] = new()
+                [WorkoutExercisePhase.PeakPerformance] = new()
                 {
                     [rejected.Id] = -1,
                 },
@@ -1414,12 +1415,13 @@ public sealed class ExerciseSessionServiceTests
         service.StartWorkout(state, 60, WorkoutModifiers.None);
 
         Assert.Equal(alternative.Id, state.SelectedExerciseIds[target.Id]);
-        WorkoutGroup finalTargetBlock = service.GetActiveGroups(state)
-            .Last(group => group.SelectionKey == target.Id);
+        WorkoutGroup[] targetBlocks = service.GetActiveGroups(state)
+            .Where(group => group.SelectionKey == target.Id).ToArray();
+        Assert.Equal(WorkoutExercisePhase.Warmup, WorkoutExercisePhasePolicy.FromOneBasedBlockOrder(targetBlocks[0].Order));
         Assert.Equal(
-            WorkoutExercisePhase.Warmup,
+            WorkoutExercisePhase.PeakPerformance,
             WorkoutExercisePhasePolicy.FromOneBasedBlockOrder(
-                finalTargetBlock.Order));
+                targetBlocks[^1].Order));
     }
 
     [Fact]
@@ -2254,7 +2256,7 @@ public sealed class ExerciseSessionServiceTests
         {
             CatalogRevision = CatalogMigrationRules.CurrentCatalogRevision,
         };
-        service.StartWorkout(state, 45, WorkoutModifiers.None);
+        StartSavedRepeatedWorkout(service, state, 45, WorkoutModifiers.None);
         WorkoutGroup[] repeatedRounds = service.GetActiveGroups(state)
             .GroupBy(round => round.SelectionKey)
             .First(rounds => rounds.Count() > 1)
@@ -2320,12 +2322,9 @@ public sealed class ExerciseSessionServiceTests
             CatalogRevision = CatalogMigrationRules.CurrentCatalogRevision,
         };
         service.StartWorkout(state, 45, WorkoutModifiers.None);
-        WorkoutGroup[] repeatedRounds = service.GetActiveGroups(state)
-            .GroupBy(round => round.SelectionKey)
-            .First(rounds => rounds.Count() > 1)
-            .OrderBy(round => round.Order)
-            .ToArray();
-        WorkoutGroup completedBlock = repeatedRounds[0];
+        IReadOnlyList<WorkoutGroup> schedule = service.GetActiveGroups(state);
+        WorkoutGroup completedBlock = schedule.First(round => round.SetCount > 1);
+        WorkoutGroup expectedNextBlock = schedule[completedBlock.Order];
         CompleteRoundsBefore(service, state, completedBlock);
         service.BeginRest(
             state,
@@ -2342,7 +2341,7 @@ public sealed class ExerciseSessionServiceTests
             restored,
             pendingBlock)!;
         Assert.Equal(completedBlock.Id, pendingBlock.Id);
-        Assert.Equal(repeatedRounds[1].Id, upcomingBlock.Id);
+        Assert.Equal(expectedNextBlock.Id, upcomingBlock.Id);
         Assert.Equal(completedBlock.Id, service.GetNextGroup(restored)?.Id);
         Assert.DoesNotContain(completedBlock.Id, restored.Outcomes.Keys);
     }
@@ -2992,14 +2991,14 @@ public sealed class ExerciseSessionServiceTests
         Assert.Equal(
             -1,
             state.ExerciseScoreAdjustmentsByPhase[rejectedPhase][original.Id]);
+        CompleteRemainingRounds(service, state);
+
         Assert.Equal(
             rejectedPhase,
             Assert.Single(
                 Assert.Single(state.WorkoutHistory).Decisions,
                 decision => decision.RootExerciseId == original.Id &&
                     decision.Outcome == ExerciseOutcome.X).ExercisePhase);
-
-        CompleteRemainingRounds(service, state);
 
         Assert.Equal(10, original.Score);
         Assert.Equal(original.Id, state.SelectedExerciseIds[target.Id]);
@@ -3114,9 +3113,7 @@ public sealed class ExerciseSessionServiceTests
         var state = new WorkoutState();
         service.StartWorkout(state, 90, WorkoutModifiers.None);
         WorkoutGroup pendingRound = service.GetActiveGroups(state)
-            .First(round =>
-                service.IsSequenceContinuationBlock(state, round) &&
-                !service.IsIntermediateSequenceBlock(state, round));
+            .First(round => round.SetCount > 1 && round.IsFinalSequenceRound);
         Exercise original = service.GetSelectedExercise(state, pendingRound);
 
         CompleteRoundsBefore(service, state, pendingRound);
@@ -6533,6 +6530,7 @@ public sealed class ExerciseSessionServiceTests
         service.PrepareWorkout(state, minutes, modifiers);
         state.SelectedExerciseIds = selections;
         state.ActiveCoverageAccountingVersion = 1;
+        state.ActiveSetupOrderVersion = 1;
         state.ActiveDurationSelectionGroupIds = null;
         state.ActiveSetCountsBySelectionGroupId.Clear();
         state.ActiveExtraSetSelectionGroupIds.Clear();

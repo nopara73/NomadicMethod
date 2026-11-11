@@ -1377,7 +1377,7 @@ test("web and mobile group setups before using demand and muscle order as tie br
   assert.match(workoutSchedulePolicy, /FloorChangeCost = 10/);
   assert.match(workoutModule, /stations\.length <= 12/);
   assert.match(workoutState, /ActiveSetupOrderVersion/);
-  assert.match(workoutModule, /raw\.activeSetupOrderVersion === 1/);
+  assert.match(workoutModule, /\[1, CIRCUIT_ORDER_VERSION\]\.includes\(raw\.activeSetupOrderVersion\)/);
 });
 
 test("web and mobile apply rolling muscular recovery by primary muscle", () => {
@@ -1670,11 +1670,11 @@ test("literal work-block timelines and logical exercise progress match", () => {
   );
   assert.match(
     mainActivity,
-    /ShowRestPanel\(\)[\s\S]*RenderExecutionTimeline\([\s\S]*selectUpcomingBlock/,
+    /ShowRestPanel\(\)[\s\S]*RenderExecutionTimeline\(nextBlock\)/,
   );
   assert.match(
     workoutDisplayPolicy,
-    /Distinct\(StringComparer\.Ordinal\)[\s\S]*GetTimeline[\s\S]*SetNumber != blocks[\s\S]*UsesThreeDistinctExercisePalette/,
+    /group\.SelectionKey != previous[\s\S]*GetTimeline[\s\S]*SetNumber != blocks[\s\S]*UsesThreeDistinctExercisePalette/,
   );
   assert.match(
     workoutDisplayPolicy,
@@ -2574,7 +2574,7 @@ test("atomic sequences are adjacent units that may satisfy multiple primary slot
   );
   assert.match(
     workoutModule,
-    /for \(let setNumber = 1;[\s\S]*for \(let blockIndex = 0;[\s\S]*\.set\$\{setNumber\}\.block\$\{blockIndex \+ 1\}/,
+    /for \(const \{ placement, setNumber, setCount \} of getScheduledSets[\s\S]*for \(let blockIndex = 0;[\s\S]*\.set\$\{setNumber\}\.block\$\{blockIndex \+ 1\}/,
   );
   assert.match(
     sessionService,
@@ -2601,14 +2601,14 @@ test("atomic sequences are adjacent units that may satisfy multiple primary slot
   assert.doesNotMatch(strings, /tap_to_keep|Tap to keep/);
 });
 
-test("every intermediate block rests 15 seconds and continues automatically", () => {
+test("intermediate rest previews the next block and continues automatically within one exercise", () => {
   assert.match(
     sessionService,
-    /GetNextSequenceBlock[\s\S]*activeGroups\[groupIndex \+ 1\][\s\S]*nextGroup\.SelectionKey == group\.SelectionKey/,
+    /GetNextSequenceBlock[\s\S]*group\.IsFinalSequenceRound[\s\S]*round\.Order > group\.Order[\s\S]*!state\.Outcomes\.ContainsKey/,
   );
   assert.match(
     workoutModule,
-    /getNextSequenceBlock[\s\S]*activeGroups\[groupIndex \+ 1\][\s\S]*getSelectionKey\(nextGroup\)/,
+    /getNextSequenceBlock[\s\S]*isFinalSequenceRound\(group\)[\s\S]*round\.order > group\.order[\s\S]*this\.state\.outcomes/,
   );
   assert.match(
     sessionService,

@@ -94,6 +94,9 @@ public sealed class WorkoutSelectionSnapshot
 
     public int SetCount { get; set; }
 
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int[]? SetStartBlockOrders { get; set; }
+
     public bool WasKeptAtWorkoutStart { get; set; }
 }
 

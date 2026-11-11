@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   orderPlacementsBySetup, orderSelectedSequencePlacementsForSchedule, getSequenceSetup,
-  WorkoutSession, createDefaultState, parseStoredState, WORKOUT_MODIFIERS,
+  WorkoutSession, createDefaultState, parseStoredState, WORKOUT_MODIFIERS, CURRENT_CATALOG_REVISION,
+  getResolution, getSelectionKey, getWorkoutDisplayProgress,
 } from "../workout.js";
 
 const cases = JSON.parse(readFileSync(new URL("./fixtures/setup-order-cases.json", import.meta.url)));
@@ -18,7 +19,11 @@ function makeExercise(spec) {
     floorContactPoints: spec.floor ? "Feet, Hands" : "Feet",
     hardFloorCompatibility: spec.soft ? "Incompatible" : "Compatible",
     locomotionSpace: spec.locomotion ?? "None",
-    sequenceBlocks: (spec.blocks ?? [spec.id]).map(exerciseId => ({ exerciseId })) };
+    maxSpaceMeters: spec.locomotion === "Field" ? 12 : spec.locomotion === "Room" ? 6 : 2,
+    primaryCanonicalGroup: spec.primary ?? "AbdominalWall", secondaryCanonicalGroups: [],
+    sequenceBlocks: (spec.blocks ?? [spec.id]).map((exerciseId, index) => ({
+      exerciseId, sideCue: !spec.pairedSides ? "None" : index === 0 ? "ScreenRight" : "ScreenLeft",
+    })) };
 }
 for (const entry of cases) {
   test(entry.name, () => {
@@ -117,7 +122,7 @@ for (const checkpoint of ["ready", "movement", "rest"]) {
     replay.restoreAfterReopen();
     assert.deepEqual(replay.getActiveGroups(), before);
     assert.equal(JSON.stringify(replay.state.activeWorkoutSession), log);
-    assert.equal(replay.state.activeSetupOrderVersion, 1);
+    assert.equal(replay.state.activeSetupOrderVersion, 2);
   });
 }
 
@@ -133,4 +138,129 @@ test("a pre-logging Ready workout retains its old demand order", () => {
   const replay = new WorkoutSession(catalog, restored, () => 0);
   replay.restoreAfterReopen();
   assert.deepEqual(replay.getActiveGroups(), before);
+});
+
+const circuitFixture = JSON.parse(readFileSync(new URL("./fixtures/circuit-schedule.json", import.meta.url)));
+const circuitCatalog = [...catalog, ...circuitFixture.exercises.map(makeExercise)];
+
+function circuitWorkout(setupOrderVersion = 2) {
+  const state = createDefaultState();
+  Object.assign(state, {
+    activeWorkoutMinutes: circuitFixture.minutes,
+    activeWorkoutModifiers: profile,
+    catalogRevision: CURRENT_CATALOG_REVISION,
+    activeCatalogRevision: CURRENT_CATALOG_REVISION,
+    activeCoverageAccountingVersion: 2,
+    activeSetupOrderVersion: setupOrderVersion,
+    activeDurationSelectionGroupIds: [],
+  });
+  for (const spec of circuitFixture.exercises) {
+    const group = getResolution(30).groups.find(item => item.canonicalGroups.includes(spec.primary));
+    state.activeDurationSelectionGroupIds.push(group.id);
+    state.activeSelectionGroupOrder.push(group.id);
+    state.selectedExerciseIds["p" + profile + "|" + group.id] = spec.id;
+    state.activeSetCountsBySelectionGroupId[group.id] = spec.setCount;
+    state.activeExtraSetSelectionGroupIds.push(group.id);
+  }
+  const session = new WorkoutSession(circuitCatalog, state, () => 0);
+  session.activatePreparedWorkout();
+  return session;
+}
+
+function completeBlock(session) {
+  const group = session.getNextGroup();
+  session.beginRest(group, Date.now() + 15_000);
+  if (session.isIntermediateSequenceBlock(group)) session.advanceSequence(group);
+  else session.recordOutcome(group, true);
+  session.clearPendingRest();
+}
+
+function reopenCircuit(session) {
+  const restored = new WorkoutSession(circuitCatalog, parseStoredState(JSON.stringify(session.state)), () => 0);
+  restored.restoreAfterReopen();
+  return restored;
+}
+
+for (const version of [1, 2]) {
+  test("whole-set order and intermediate rest survive reopen with setup version " + version, () => {
+    let session = circuitWorkout(version);
+    const rounds = session.getActiveGroups();
+    const expected = version === 1 ? circuitFixture.exercises.flatMap(spec =>
+      circuitFixture.expected.filter(block => block.startsWith(spec.id + "/"))) : circuitFixture.expected;
+    assert.deepEqual(rounds.map(round => [
+      session.getSelectedExercise(round).id, round.setNumber, round.sequenceBlockIndex + 1,
+    ].join("/")), expected);
+    assert.deepEqual(rounds.map(round => round.order), Array.from({ length: 15 }, (_, index) => index + 1));
+    assert.equal(rounds[2].sequenceSideCue, "ScreenRight");
+    assert.equal(rounds[3].sequenceSideCue, "ScreenLeft");
+
+    for (let i = 0; i < 3; i++) completeBlock(session);
+    const current = session.getNextGroup();
+    session.beginRest(current, Date.now() + 15_000);
+    assert.equal(session.keepPendingRest(), false);
+    const next = session.getNextSequenceBlock(current);
+    assert.equal(session.getSelectedExercise(next).id, version === 2 ? 2003 : 2002);
+    assert.equal(session.isSequenceContinuationBlock(next), version === 1);
+    if (version === 2) {
+      assert.deepEqual(getWorkoutDisplayProgress(rounds, next), { position: 3, total: 8 });
+      assert.deepEqual(session.state.activeWorkoutSession.initialSelections.find(selection =>
+        selection.rootExerciseId === 2002).setStartBlockOrders, [3, 6, 9]);
+    }
+
+    session = reopenCircuit(session);
+    assert.deepEqual(session.getActiveGroups(), rounds);
+    assert.equal(session.getPendingRestGroup().id, current.id);
+    assert.equal(session.getNextSequenceBlock(current).id, next.id);
+    session.advanceSequence(current);
+    session.clearPendingRest();
+    while (!session.state.workoutCompleted) completeBlock(session);
+    assert.equal(session.state.workoutHistory.at(-1).blocks.length, circuitFixture.minutes);
+    assert.equal(session.state.workoutHistory.at(-1).decisions.length, circuitFixture.exercises.length);
+  });
+}
+
+test("shortening a circuit keeps completed sets and all sets of the paused exercise", () => {
+  let session = circuitWorkout();
+  for (let i = 0; i < 4; i++) completeBlock(session);
+  const current = session.getNextGroup();
+  const before = session.getActiveGroups();
+  session.beginMovement(current, 25_000, Date.now() + 25_000);
+  session.pauseMovement(current, 25_000, true);
+  const blocks = structuredClone(session.state.activeWorkoutSession.blocks);
+
+  assert.equal(session.getMinimumActiveWorkoutMinutes(), 7);
+  session.resizeActiveWorkout(10);
+  const after = session.getActiveGroups();
+  assert.equal(after.length, 10);
+  assert.deepEqual(after.slice(0, 5).map(round => round.id), before.slice(0, 5).map(round => round.id));
+  const currentSets = rounds => rounds.filter(round => getSelectionKey(round) === getSelectionKey(current));
+  assert.deepEqual(currentSets(after).map(round => round.id), currentSets(before).map(round => round.id));
+  assert.deepEqual(session.state.activeWorkoutSession.blocks, blocks);
+  assert.equal(session.state.activeWorkoutSession.durationChanges.length, 1);
+  const edit = session.state.activeWorkoutSession.durationChanges[0];
+  assert.deepEqual(edit.plannedSelections.find(selection => selection.selectionGroupId === getSelectionKey(current))
+    .setStartBlockOrders, currentSets(after).map(round => round.order));
+
+  session = reopenCircuit(session);
+  assert.deepEqual(session.getActiveGroups(), after);
+  assert.equal(session.getNextGroup().id, current.id);
+  assert.equal(session.state.pendingMovementMillisecondsRemaining, 25_000);
+});
+
+test("turning off Floor keeps completed circuit work and regroups future sets", () => {
+  let session = circuitWorkout();
+  for (let i = 0; i < 4; i++) completeBlock(session);
+  const current = session.getNextGroup();
+  const before = session.getActiveGroups();
+  const blocks = structuredClone(session.state.activeWorkoutSession.blocks);
+  session.reconfigureActiveWorkout(profile & ~WORKOUT_MODIFIERS.Floor, current.id);
+  const after = session.getActiveGroups();
+
+  assert.equal(after.length, 15);
+  assert.deepEqual(after.slice(0, 4).map(round => round.id), before.slice(0, 4).map(round => round.id));
+  assert.deepEqual(session.state.activeWorkoutSession.blocks, blocks);
+  assert.ok(after.slice(4).every(round => session.getSelectedExercise(round).onlyFeetTouchGround));
+  session = reopenCircuit(session);
+  assert.deepEqual(session.getActiveGroups(), after);
+  assert.deepEqual(session.state.activeWorkoutSession.blocks, blocks);
 });

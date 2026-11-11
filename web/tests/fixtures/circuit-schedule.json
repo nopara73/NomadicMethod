@@ -1,0 +1,57 @@
+{
+  "minutes": 15,
+  "exercises": [
+    {
+      "id": 2001,
+      "primary": "IntrinsicHand",
+      "setCount": 2
+    },
+    {
+      "id": 2002,
+      "primary": "AbdominalWall",
+      "floor": true,
+      "pairedSides": true,
+      "blocks": [
+        2002,
+        2002
+      ],
+      "setCount": 3
+    },
+    {
+      "id": 2003,
+      "primary": "SpinalExtensors",
+      "floor": true,
+      "soft": true,
+      "setCount": 2
+    },
+    {
+      "id": 2004,
+      "primary": "LateralKneeExtensors",
+      "locomotion": "Room",
+      "setCount": 3
+    },
+    {
+      "id": 2005,
+      "primary": "CranialMuscles",
+      "wall": true,
+      "setCount": 2
+    }
+  ],
+  "expected": [
+    "2001/1/1",
+    "2001/2/1",
+    "2002/1/1",
+    "2002/1/2",
+    "2003/1/1",
+    "2002/2/1",
+    "2002/2/2",
+    "2003/2/1",
+    "2002/3/1",
+    "2002/3/2",
+    "2004/1/1",
+    "2004/2/1",
+    "2004/3/1",
+    "2005/1/1",
+    "2005/2/1"
+  ]
+}

@@ -72,8 +72,10 @@ public sealed class WorkoutSessionEditingTests
         Finish(service, state);
         WorkoutGroup current = service.GetNextGroup(state)!;
         IReadOnlyList<WorkoutGroup> rounds = service.GetActiveGroups(state);
-        int protectedCount = rounds.Last(round => round.SelectionKey == current.SelectionKey).Order;
-        WorkoutGroup[] before = rounds.Take(protectedCount).ToArray();
+        int protectedCount = current.Order + current.SequenceBlockCount - current.SequenceBlockIndex - 1;
+        WorkoutGroup[] before = rounds.Take(protectedCount).Select(round => round with { SetCount = 0 }).ToArray();
+        WorkoutGroup[] currentSets = rounds.Where(round => round.SelectionKey == current.SelectionKey)
+            .Select(round => round with { Order = 0 }).ToArray();
         long id = state.ActiveWorkoutSession!.SessionId;
         // Shared coverage may spend more sets on the current atomic selection.
         to = Math.Max(to, service.GetMinimumActiveWorkoutMinutes(state));
@@ -82,8 +84,11 @@ public sealed class WorkoutSessionEditingTests
         if (seed is not null) timeout.CancelAfter(TimeSpan.FromSeconds(15));
         using (service.ObservePlanningCancellation(timeout.Token))
             service.ResizeActiveWorkout(state, to);
-        Assert.Equal(to, service.GetActiveGroups(state).Count);
-        Assert.Equal(before, service.GetActiveGroups(state).Take(protectedCount));
+        IReadOnlyList<WorkoutGroup> resized = service.GetActiveGroups(state);
+        Assert.Equal(to, resized.Count);
+        Assert.Equal(before, resized.Take(protectedCount).Select(round => round with { SetCount = 0 }));
+        Assert.Equal(currentSets, resized.Where(round => round.SelectionKey == current.SelectionKey)
+            .Select(round => round with { Order = 0 }));
         Assert.Equal(current.Id, service.GetNextGroup(state)!.Id);
         Assert.Equal(id, state.ActiveWorkoutSession!.SessionId);
         Assert.Single(state.ActiveWorkoutSession.DurationChanges);
@@ -147,6 +152,7 @@ public sealed class WorkoutSessionEditingTests
             // new planner's ability to fill 60 minutes with distinct selections.
             service.PrepareWorkout(state, 60, profile);
             state.ActiveCoverageAccountingVersion = 1;
+            state.ActiveSetupOrderVersion = 1;
             state.ActiveDurationSelectionGroupIds = null;
             state.ActiveSetCountsBySelectionGroupId.Clear();
             state.ActiveExtraSetSelectionGroupIds.Clear();

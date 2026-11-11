@@ -136,7 +136,7 @@ public sealed class WorkoutSetupOrderTests
         service.RestoreAfterReopen(state);
         Assert.Equal(before, service.GetActiveGroups(state));
         Assert.Equal(log, JsonSerializer.Serialize(state.ActiveWorkoutSession));
-        Assert.Equal(1, state.ActiveSetupOrderVersion);
+        Assert.Equal(WorkoutSchedulePolicy.CircuitOrderVersion, state.ActiveSetupOrderVersion);
         if (checkpoint == "movement")
         {
             Assert.Equal(current.Id, state.PendingMovementGroupId);
@@ -160,26 +160,176 @@ public sealed class WorkoutSetupOrderTests
         Assert.Equal(before, service.GetActiveGroups(state));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(WorkoutSchedulePolicy.CircuitOrderVersion)]
+    public void CircuitsRotateWholeSetsOnlyWithinTheirSetupAndSurviveReopen(int setupOrderVersion)
+    {
+        var (service, state, fixture) = CircuitWorkout(setupOrderVersion);
+        WorkoutGroup[] rounds = service.GetActiveGroups(state).ToArray();
+        string[] expected = setupOrderVersion == 1
+            ? fixture.Exercises.SelectMany(spec => fixture.Expected.Where(block =>
+                block.StartsWith($"{spec.Id}/", StringComparison.Ordinal))).ToArray()
+            : fixture.Expected;
+        Assert.Equal(expected, rounds.Select(round =>
+            $"{service.GetSelectedExercise(state, round).Id}/{round.SetNumber}/{round.SequenceBlockIndex + 1}"));
+        Assert.Equal(Enumerable.Range(1, fixture.Minutes), rounds.Select(round => round.Order));
+        Assert.Equal(ExerciseSequenceSideCue.ScreenRight, rounds[2].SequenceSideCue);
+        Assert.Equal(ExerciseSequenceSideCue.ScreenLeft, rounds[3].SequenceSideCue);
+        for (int i = 0; i < 3; i++) CompleteBlock(service, state);
+        WorkoutGroup current = service.GetNextGroup(state)!;
+        service.BeginRest(state, current, DateTimeOffset.UtcNow.AddSeconds(15).ToUnixTimeMilliseconds());
+        Assert.False(service.KeepPendingRest(state));
+        WorkoutGroup next = service.GetNextSequenceBlock(state, current)!;
+        if (setupOrderVersion == WorkoutSchedulePolicy.CircuitOrderVersion)
+        {
+            Assert.Equal(2003, service.GetSelectedExercise(state, next).Id);
+            Assert.False(service.IsSequenceContinuationBlock(state, next));
+            Assert.Equal(new WorkoutDisplayProgress(3, 8), WorkoutDisplayPolicy.GetProgress(rounds, next));
+            Assert.Equal(new[] { 3, 6, 9 }, state.ActiveWorkoutSession!.InitialSelections
+                .Single(selection => selection.RootExerciseId == 2002).SetStartBlockOrders);
+        }
+        else
+        {
+            Assert.Equal(2002, service.GetSelectedExercise(state, next).Id);
+            Assert.True(service.IsSequenceContinuationBlock(state, next));
+        }
+
+        state = Reload(state);
+        service.RestoreAfterReopen(state);
+        Assert.Equal(rounds, service.GetActiveGroups(state));
+        Assert.Equal(current.Id, service.GetPendingRestGroup(state)?.Id);
+        Assert.Equal(next.Id, service.GetNextSequenceBlock(state, current)?.Id);
+        service.AdvanceSequence(state, current);
+        service.ClearPendingRest(state);
+        while (!state.WorkoutCompleted) CompleteBlock(service, state);
+        Assert.Equal(fixture.Minutes, state.WorkoutHistory[^1].Blocks.Count);
+        Assert.Equal(fixture.Exercises.Length, state.WorkoutHistory[^1].Decisions.Count);
+    }
+
+    [Fact]
+    public void ShorteningACircuitKeepsCompletedSetsAndAllSetsOfThePausedExercise()
+    {
+        var (service, state, _) = CircuitWorkout(WorkoutSchedulePolicy.CircuitOrderVersion);
+        for (int i = 0; i < 4; i++) CompleteBlock(service, state);
+        WorkoutGroup current = service.GetNextGroup(state)!;
+        WorkoutGroup[] before = service.GetActiveGroups(state).ToArray();
+        service.BeginMovement(state, current, 25_000, DateTimeOffset.UtcNow.AddSeconds(25).ToUnixTimeMilliseconds());
+        service.PauseMovement(state, current, 25_000, pausedByUser: true);
+        string blocks = JsonSerializer.Serialize(state.ActiveWorkoutSession!.Blocks);
+
+        Assert.Equal(7, service.GetMinimumActiveWorkoutMinutes(state));
+        service.ResizeActiveWorkout(state, 10);
+        WorkoutGroup[] after = service.GetActiveGroups(state).ToArray();
+        Assert.Equal(10, after.Length);
+        Assert.Equal(before.Take(5).Select(round => round.Id), after.Take(5).Select(round => round.Id));
+        Assert.Equal(before.Where(round => round.SelectionKey == current.SelectionKey).Select(round => round.Id),
+            after.Where(round => round.SelectionKey == current.SelectionKey).Select(round => round.Id));
+        Assert.Equal(blocks, JsonSerializer.Serialize(state.ActiveWorkoutSession!.Blocks));
+        WorkoutDurationChangeLog edit = Assert.Single(state.ActiveWorkoutSession.DurationChanges);
+        Assert.Equal(after.Where(round => round.SelectionKey == current.SelectionKey).Select(round => round.Order),
+            edit.PlannedSelections.Single(selection => selection.SelectionGroupId == current.SelectionKey).SetStartBlockOrders);
+
+        state = Reload(state);
+        service.RestoreAfterReopen(state);
+        Assert.Equal(after, service.GetActiveGroups(state));
+        Assert.Equal(current.Id, service.GetNextGroup(state)?.Id);
+        Assert.Equal(25_000, state.PendingMovementMillisecondsRemaining);
+    }
+
+    [Fact]
+    public void TurningOffFloorKeepsCompletedCircuitWorkAndRegroupsFutureSets()
+    {
+        var (service, state, _) = CircuitWorkout(WorkoutSchedulePolicy.CircuitOrderVersion);
+        for (int i = 0; i < 4; i++) CompleteBlock(service, state);
+        WorkoutGroup current = service.GetNextGroup(state)!;
+        WorkoutGroup[] before = service.GetActiveGroups(state).ToArray();
+        string blocks = JsonSerializer.Serialize(state.ActiveWorkoutSession!.Blocks);
+        service.ReconfigureActiveWorkout(state, Profile & ~WorkoutModifiers.Floor, current.Id);
+        WorkoutGroup[] after = service.GetActiveGroups(state).ToArray();
+
+        Assert.Equal(before.Take(4).Select(round => round.Id), after.Take(4).Select(round => round.Id));
+        Assert.Equal(15, after.Length);
+        Assert.Equal(blocks, JsonSerializer.Serialize(state.ActiveWorkoutSession!.Blocks));
+        Assert.All(after.Skip(4), round => Assert.True(service.GetSelectedExercise(state, round).OnlyFeetTouchGround));
+        state = Reload(state);
+        service.RestoreAfterReopen(state);
+        Assert.Equal(after, service.GetActiveGroups(state));
+        Assert.Equal(blocks, JsonSerializer.Serialize(state.ActiveWorkoutSession!.Blocks));
+    }
+
+    private static (ExerciseSessionService Service, WorkoutState State, CircuitCase Fixture)
+        CircuitWorkout(int setupOrderVersion)
+    {
+        CircuitCase fixture = JsonSerializer.Deserialize<CircuitCase>(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Assets", "circuit-schedule.json")), Options)!;
+        var service = new ExerciseSessionService(Catalog().Concat(fixture.Exercises.Select(MakeExercise)).ToArray(), new Random(12));
+        var state = new WorkoutState
+        {
+            ActiveWorkoutMinutes = fixture.Minutes,
+            ActiveWorkoutModifiers = Profile,
+            CatalogRevision = CatalogMigrationRules.CurrentCatalogRevision,
+            ActiveCatalogRevision = CatalogMigrationRules.CurrentCatalogRevision,
+            ActiveCoverageAccountingVersion = 2,
+            ActiveSetupOrderVersion = setupOrderVersion,
+            ActiveDurationSelectionGroupIds = [],
+        };
+        foreach (ExerciseSpec spec in fixture.Exercises)
+        {
+            string groupId = MassGroupingTaxonomy.GetGroup(30, spec.Primary).Id;
+            state.ActiveDurationSelectionGroupIds.Add(groupId);
+            state.ActiveSelectionGroupOrder.Add(groupId);
+            state.SelectedExerciseIds[$"p{(int)Profile}|{groupId}"] = spec.Id;
+            state.ActiveSetCountsBySelectionGroupId[groupId] = spec.SetCount;
+            state.ActiveExtraSetSelectionGroupIds.Add(groupId);
+        }
+        service.ActivatePreparedWorkout(state);
+        return (service, state, fixture);
+    }
+
+    private static WorkoutState Reload(WorkoutState state) =>
+        JsonSerializer.Deserialize<WorkoutState>(JsonSerializer.Serialize(state))!;
+
+    private static void CompleteBlock(ExerciseSessionService service, WorkoutState state)
+    {
+        WorkoutGroup group = service.GetNextGroup(state)!;
+        service.BeginRest(state, group, DateTimeOffset.UtcNow.AddSeconds(15).ToUnixTimeMilliseconds());
+        if (group.IsFinalSequenceRound) service.RecordOutcome(state, group, keep: true);
+        else service.AdvanceSequence(state, group);
+        service.ClearPendingRest(state);
+    }
+
+    private sealed record CircuitCase(int Minutes, ExerciseSpec[] Exercises, string[] Expected);
+
     private static Exercise[] Catalog() => JsonSerializer.Deserialize<Exercise[]>(File.ReadAllText(
         Path.Combine(AppContext.BaseDirectory, "Assets", "exercises.json")), Options)!;
 
     private static Exercise MakeExercise(ExerciseSpec spec) => new()
     {
         Id = spec.Id, Name = $"Fixture {spec.Id}", Video = "fixture.mp4",
-        PrimaryCanonicalGroup = CanonicalMuscleGroup.AbdominalWall, SecondaryCanonicalGroups = [],
+        PrimaryCanonicalGroup = spec.Primary, SecondaryCanonicalGroups = [],
         Practice = "Fixture", MotionProfile = "Fixture", Mode = ExerciseMode.Repetition,
         Presentation = ExercisePresentation.Motion, HoldFramePercent = 0,
         SideSequence = ExerciseSideSequence.Continuous,
-        SequenceBlocks = (spec.Blocks ?? [spec.Id]).Select(id => new ExerciseSequenceBlock
-            { ExerciseId = id, MirrorMedia = false }).ToArray(),
+        SequenceBlocks = (spec.Blocks ?? [spec.Id]).Select((id, index) => new ExerciseSequenceBlock
+        {
+            ExerciseId = id, MirrorMedia = false,
+            SideCue = !spec.PairedSides ? ExerciseSequenceSideCue.None :
+                index == 0 ? ExerciseSequenceSideCue.ScreenRight : ExerciseSequenceSideCue.ScreenLeft,
+        }).ToArray(),
         MuscularDemand = spec.Demand, WallRequired = spec.Wall, SoleWallContactRequired = spec.SoleWall,
+        InsectCompatibility = ExerciseInsectCompatibility.Incompatible,
+        UpperBodyClothingRequirement = ExerciseUpperBodyClothingRequirement.Agnostic,
+        ShyCompatibility = ExerciseShyCompatibility.Compatible,
         ElevationRequired = spec.Elevation, JumpPlatformRequired = spec.JumpPlatform,
         MirrorRelationship = spec.Mirror ? ExerciseMirrorRelationship.BenefitsGreatly : ExerciseMirrorRelationship.Agnostic,
         MinimumMirrorCoverage = spec.Mirror ? ExerciseMirrorCoverage.FullBody : ExerciseMirrorCoverage.None,
         OnlyFeetTouchGround = !spec.Floor,
         FloorContactPoints = spec.Floor ? ExerciseFloorContact.Feet | ExerciseFloorContact.Hands : ExerciseFloorContact.Feet,
         HardFloorCompatibility = spec.Soft ? ExerciseHardFloorCompatibility.Incompatible : ExerciseHardFloorCompatibility.Compatible,
-        LocomotionSpace = spec.Locomotion, ShoeAgnostic = true, MaxSpaceMeters = 2, Equipment = "None", Silent = true,
+        LocomotionSpace = spec.Locomotion, ShoeAgnostic = true,
+        MaxSpaceMeters = spec.Locomotion == LocomotionSpace.Field ? 12 : spec.Locomotion == LocomotionSpace.Room ? 6 : 2,
+        Equipment = "None", Silent = true,
     };
 
     private sealed class SetupCase
@@ -194,6 +344,9 @@ public sealed class WorkoutSetupOrderTests
     {
         public int Id { get; set; }
         public int Demand { get; set; } = 1;
+        public CanonicalMuscleGroup Primary { get; set; } = CanonicalMuscleGroup.AbdominalWall;
+        public int SetCount { get; set; } = 1;
+        public bool PairedSides { get; set; }
         public bool Wall { get; set; }
         public bool SoleWall { get; set; }
         public bool Mirror { get; set; }

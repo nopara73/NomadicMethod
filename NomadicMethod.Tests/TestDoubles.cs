@@ -60,6 +60,7 @@ internal sealed class FakeWorkoutStateStore : IWorkoutStateStore
             CatalogRevision = state.CatalogRevision,
             ActiveCatalogRevision = state.ActiveCatalogRevision,
             ActiveCoverageAccountingVersion = state.ActiveCoverageAccountingVersion,
+            ActiveSetupOrderVersion = state.ActiveSetupOrderVersion,
             ActiveSingleDirectionExerciseIds = [.. state.ActiveSingleDirectionExerciseIds],
             ActiveModifierRetainedSelectionGroupIds = [.. state.ActiveModifierRetainedSelectionGroupIds],
             ElevationEquipmentEnabled = state.ElevationEquipmentEnabled,
@@ -113,6 +114,7 @@ internal sealed class FakeWorkoutStateStore : IWorkoutStateStore
                 state.ActiveSetCountsBySelectionGroupId,
                 StringComparer.Ordinal),
             ActiveSelectionGroupOrder = [.. state.ActiveSelectionGroupOrder],
+            ActiveSetOrderPrefix = [.. state.ActiveSetOrderPrefix],
             ActiveDurationSelectionGroupIds = state.ActiveDurationSelectionGroupIds?.ToList(),
             ActiveSimpleRoundSelectionGroupIds = [.. state.ActiveSimpleRoundSelectionGroupIds],
             ActiveModifierProtectedSelectionGroupId =
@@ -186,6 +188,7 @@ internal sealed class FakeWorkoutStateStore : IWorkoutStateStore
                     SelectionScoreAtStart = selection.SelectionScoreAtStart,
                     SequenceBlockCount = selection.SequenceBlockCount,
                     SetCount = selection.SetCount,
+                    SetStartBlockOrders = selection.SetStartBlockOrders?.ToArray(),
                     WasKeptAtWorkoutStart = selection.WasKeptAtWorkoutStart,
                 })
                 .ToList(),
@@ -227,6 +230,7 @@ internal sealed class FakeWorkoutStateStore : IWorkoutStateStore
                                 selection.SelectionScoreAtStart,
                             SequenceBlockCount = selection.SequenceBlockCount,
                             SetCount = selection.SetCount,
+                            SetStartBlockOrders = selection.SetStartBlockOrders?.ToArray(),
                             WasKeptAtWorkoutStart =
                                 selection.WasKeptAtWorkoutStart,
                         })
@@ -247,6 +251,7 @@ internal sealed class FakeWorkoutStateStore : IWorkoutStateStore
                     SelectionScoreAtStart = selection.SelectionScoreAtStart,
                     SequenceBlockCount = selection.SequenceBlockCount,
                     SetCount = selection.SetCount,
+                    SetStartBlockOrders = selection.SetStartBlockOrders?.ToArray(),
                     WasKeptAtWorkoutStart = selection.WasKeptAtWorkoutStart,
                 }).ToList(),
             }).ToList(),

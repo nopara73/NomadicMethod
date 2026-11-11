@@ -35,6 +35,7 @@ import {
   getWallEquipment,
   getElevationEquipment,
   getLocomotionSpace,
+  getSelectionKey,
   getWorkoutDisplayProgress,
   getWorkoutExecutionTimeline,
   isModifierMetadataComplete,
@@ -1479,14 +1480,13 @@ function renderPersistedMovementCountdown() {
     `scaleX(${movementRemaining / movementDuration})`;
 }
 
-function renderExecutionTimeline(group, selectUpcomingBlock = false) {
+function renderExecutionTimeline(group) {
   if (!session || !group) {
     return;
   }
   const timeline = getWorkoutExecutionTimeline(
     session.getActiveGroups(),
     group,
-    selectUpcomingBlock,
   );
   const blockCount = timeline.blocks.length;
   const currentSetIndex = timeline.setStartBlockIndices
@@ -1609,7 +1609,7 @@ function showRestPanel() {
     previewingUpcomingSequenceBlock = false;
   }
   if (currentGroup) {
-    renderExecutionTimeline(currentGroup, isIntermediateBlock);
+    renderExecutionTimeline(nextBlock ?? currentGroup);
   }
   renderRestPlaybackToggle();
   feedbackExpiring = false;
@@ -2298,8 +2298,10 @@ function restStatusMessage() {
     : null;
   if (nextBlock) {
     const nextExercise = session.getSelectedExercise(nextBlock);
-    return `Rest, ${seconds} seconds. Next block: ${nextExercise.name}. ` +
-      "It starts automatically.";
+    const next = `Rest, ${seconds} seconds. Next block: ${nextExercise.name}.`;
+    return getSelectionKey(nextBlock) === getSelectionKey(currentGroup) && session.isSequenceContinuationBlock(nextBlock)
+      ? next + " It starts automatically."
+      : next;
   }
   return `${seconds} seconds to meh. Swipe the exercise to respond, or pause the timer.`;
 }
@@ -2431,6 +2433,12 @@ function completeRest(afterAnimation = false) {
     const nextBlock = session.getNextGroup();
     if (!nextBlock) {
       throw new Error("An intermediate sequence block has no following block.");
+    }
+    if (getSelectionKey(nextBlock) !== getSelectionKey(currentGroup) ||
+        !session.isSequenceContinuationBlock(nextBlock)) {
+      persistState();
+      showNextExercise();
+      return;
     }
     session.pauseMovement(
       nextBlock,

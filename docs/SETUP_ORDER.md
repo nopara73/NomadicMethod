@@ -18,7 +18,7 @@ work. Wall-only, mirror-only and combined wall/mirror work remain separate group
 Within each equipment group, stationary work stays separate from one contiguous
 locomotion section. Room (short-distance) and Field work each form a contiguous
 subgroup inside that section. The largest travel requirement among an atomic
-sequence's members determines its subgroup; its blocks and sets stay intact.
+sequence's members determines its subgroup. Every set keeps its full block sequence.
 Having Field space available still admits Room and stationary exercises, but
 does not mix their actual travel requirements during ordering.
 Only compatible surfaces may share a station within the same equipment/travel
@@ -40,13 +40,20 @@ assumed initial equipment station. Remaining work after an edit begins from the
 last protected selection's setup. Equal routes use demand 0, 2, 1 and anatomical
 order. The algorithm never changes exercise metadata or training claims.
 
-Persisted selection order takes precedence over routing, including after an
-exercise shuffle or cold reopen. `ActiveSetupOrderVersion = 1` marks newly
-prepared workouts. An older workout without a persisted order keeps the former
-demand/anatomy fallback, including a pre-logging workout still at Ready. Explicit
-duration or modifier changes can regroup only the remaining future selections;
-the existing progress protection and duration-change history stay authoritative.
-Phase-local selection and feedback use the final scheduled block positions.
+Within each station's standing or floor run, new workouts do one whole set of
+each selection before returning to any selection for another set. Later laps skip
+selections that have finished their sets. A circuit with one exercise does its
+sets consecutively. The end of a set can lead to another exercise after rest.
+Feedback still follows the last block of the last set for each selection.
+
+Persisted selection order takes precedence over routing on reopen.
+`ActiveSetupOrderVersion = 2` identifies circuit workouts. Earlier workouts keep
+their saved set order. Workouts without either a version or a saved order keep
+the demand/anatomy fallback. An explicit edit or shuffle keeps the set order
+through the current turn and groups the remaining work by setup. A duration edit
+retains completed sets and all sets of the current selection, and replans the
+time available after those sets. Session plans record the scheduled start of each
+set. Phase-local selection and feedback use the final scheduled block positions.
 
 Floor contacts describe the full demonstration, not exact start/end postures.
 The first version therefore groups floor work coarsely; it does not invent

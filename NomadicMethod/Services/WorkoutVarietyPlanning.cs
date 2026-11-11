@@ -119,10 +119,12 @@ public sealed partial class ExerciseSessionService
         SelectedSequencePlacement[] placements, LongWorkoutAllocation allocation, string groupId)
     {
         int blockOrder = 0;
-        foreach (var placement in GetScheduleOrderedPlacements(state, placements))
+        foreach (var (placement, setNumber, setCount) in GetScheduledSets(state,
+                     GetScheduleOrderedPlacements(state, placements), allocation.SetCountsBySelectionGroupId))
         {
-            blockOrder += placement.Root.SequenceBlocks.Length * allocation.SetCountsBySelectionGroupId[placement.Anchor.Id];
-            if (placement.Anchor.Id == groupId) return WorkoutExercisePhasePolicy.FromOneBasedBlockOrder(blockOrder);
+            blockOrder += placement.Root.SequenceBlocks.Length;
+            if (placement.Anchor.Id == groupId && setNumber == setCount)
+                return WorkoutExercisePhasePolicy.FromOneBasedBlockOrder(blockOrder);
         }
         throw new InvalidOperationException("The additional selection is missing from its proposed schedule.");
     }
