@@ -23,7 +23,8 @@ test("the pose review changes only execution geometry and retains the historical
     assert.equal(hash(beforeSurfaceReview(current, review.catalogRevision)), entry.metadataSha256, String(entry.id));
     const geometry = ["sideSequence", "directionSequence", "sequenceBlocks"];
     const withoutGeometry = e => Object.fromEntries(Object.entries(e).filter(([key]) => !geometry.includes(key)));
-    assert.deepEqual(withoutGeometry(current), withoutGeometry(previous), String(entry.id));
+    assert.deepEqual(withoutGeometry(beforeSurfaceReview(current, review.catalogRevision)),
+      withoutGeometry(beforeSurfaceReview(previous, review.catalogRevision)), String(entry.id));
   }
 });
 
@@ -60,8 +61,9 @@ test("revision99 retains all changed protocols, including zero-block linked memb
     for (const field of ["sideSequence", "directionSequence", "sequenceBlocks"])
       assert.deepEqual(actual[field], old[field], `${old.id} ${field}`);
   }
-  assert.deepEqual(getWorkoutCatalog(catalog,102), catalog.filter(e => e.id < 1741));
-  assert.deepEqual(getWorkoutCatalog(catalog,107), catalog);
+  const beforeSurfaceCorrection = getWorkoutCatalog(catalog, 108);
+  assert.deepEqual(getWorkoutCatalog(catalog, 102), beforeSurfaceCorrection.filter(e => e.id < 1741));
+  assert.deepEqual(getWorkoutCatalog(catalog, 107), beforeSurfaceCorrection);
 });
 
 for (const id of [103, 1144, 307]) for (const phase of ["Ready", "Movement", "Rest"])

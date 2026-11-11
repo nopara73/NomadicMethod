@@ -3,13 +3,14 @@ using NomadicMethod.Models;
 
 namespace NomadicMethod.Services;
 
-// Protocol geometry belongs to the workout that selected it. A catalog repair
-// applies to new workouts; reopening an old one must not add sides or sets.
+// Keep the catalog metadata that shaped a saved workout. Repairs apply
+// to new workouts while a reopened workout retains its original plan.
 public static class WorkoutProtocolHistory
 {
     private sealed record Protocol(int Id, ExerciseSideSequence SideSequence,
         ExerciseDirectionSequence DirectionSequence, ExerciseSequenceBlock[] SequenceBlocks);
-    private sealed record Snapshot(int BeforeRevision, Protocol[] Exercises);
+    private sealed record Snapshot(int BeforeRevision, Protocol[] Exercises,
+        IReadOnlyDictionary<int, ExerciseHardFloorCompatibility> HardFloorCompatibility);
 
     private static readonly Snapshot[] Frozen = Load();
 
@@ -39,7 +40,11 @@ public static class WorkoutProtocolHistory
                     DirectionCue = Enum.Parse<ExerciseSequenceDirectionCue>(block.GetProperty("directionCue").GetString()!),
                     MirrorMedia = block.GetProperty("mirrorMedia").GetBoolean(),
                     MediaSegment = Enum.Parse<ExerciseSequenceMediaSegment>(block.GetProperty("mediaSegment").GetString()!),
-                }).ToArray())).ToArray());
+                }).ToArray())).ToArray(),
+            snapshot.TryGetProperty("hardFloorCompatibility", out JsonElement hardFloor)
+                ? hardFloor.EnumerateObject().ToDictionary(entry => int.Parse(entry.Name),
+                    entry => Enum.Parse<ExerciseHardFloorCompatibility>(entry.Value.GetString()!))
+                : new Dictionary<int, ExerciseHardFloorCompatibility>());
 
     public static IReadOnlyList<Exercise> ForWorkout(IReadOnlyList<Exercise> catalog, int revision)
     {
@@ -51,9 +56,14 @@ public static class WorkoutProtocolHistory
             catalog = catalog.Select(exercise =>
             {
                 Protocol? protocol = snapshot.Exercises.FirstOrDefault(p => p.Id == exercise.Id);
-                return protocol is null ? exercise : exercise.WithWorkoutMetadata(
-                    protocol.SideSequence, protocol.SequenceBlocks.ToArray(),
-                    exercise.ShyCompatibility, directions: protocol.DirectionSequence);
+                bool hasSurfaceCorrection = snapshot.HardFloorCompatibility.TryGetValue(
+                    exercise.Id, out ExerciseHardFloorCompatibility hardFloorCompatibility);
+                if (protocol is null && !hasSurfaceCorrection) return exercise;
+                return exercise.WithWorkoutMetadata(
+                    protocol?.SideSequence ?? exercise.SideSequence,
+                    protocol?.SequenceBlocks.ToArray() ?? exercise.SequenceBlocks,
+                    exercise.ShyCompatibility, directions: protocol?.DirectionSequence,
+                    hardFloorCompatibility: hasSurfaceCorrection ? hardFloorCompatibility : null);
             }).ToArray();
         }
         return catalog;

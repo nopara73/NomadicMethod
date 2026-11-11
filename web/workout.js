@@ -506,7 +506,7 @@ export const MINIMUM_LEGACY_HARD_PRIMARY_MUSCLES = 3;
 // Revision 105 restores conventional names without resetting exercise identity.
 // Revision 106 adds reviewed choices and checks five after physical and training-zone filters.
 // Revision 107 adds four immutable context-response tasks over existing physical families.
-export const CURRENT_CATALOG_REVISION = 108;
+export const CURRENT_CATALOG_REVISION = 109;
 export const CONTEXT_RESPONSE_EXERCISE_IDS = Object.freeze([1741, 1742, 1743, 1744]);
 export const REACTION_CUE_CATALOG_REVISION = 87;
 const REACTION_CUE_TIMINGS = Object.freeze([
@@ -4710,7 +4710,9 @@ export function getWorkoutCatalog(catalog, activeRevision, singleDirectionExerci
   for (const snapshot of snapshots.filter(s => activeRevision > 0 && activeRevision < s.beforeRevision))
     catalog = catalog.map(exercise => {
       const frozen = snapshot.exercises.find(p => p.id === exercise.id);
-      return frozen ? { ...exercise, ...frozen, sequenceBlocks: frozen.sequenceBlocks.map(b => ({ ...b })) } : exercise;
+      const hardFloorCompatibility = snapshot.hardFloorCompatibility?.[exercise.id];
+      if (frozen) exercise = { ...exercise, ...frozen, sequenceBlocks: frozen.sequenceBlocks.map(b => ({ ...b })) };
+      return hardFloorCompatibility === undefined ? exercise : { ...exercise, hardFloorCompatibility };
     });
   if (activeRevision > 0 && activeRevision < 99) catalog = catalog.map(exercise =>
     [1223, 1413].includes(exercise.id) ? { ...exercise, sideSequence: "Alternating",

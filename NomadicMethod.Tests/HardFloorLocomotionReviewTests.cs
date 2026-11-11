@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using NomadicMethod.Models;
 using NomadicMethod.Services;
@@ -15,16 +14,20 @@ public sealed class HardFloorLocomotionReviewTests
     };
     private const WorkoutModifiers Profile = WorkoutModifiers.Floor | WorkoutModifiers.HardFloor |
         WorkoutModifiers.RoomLocomotion | WorkoutModifiers.Wall | WorkoutModifiers.SoleWallContact;
+    private const string CalfSlot = "r30.calf-deep-posterior-leg-plantar-foot";
+    private static readonly DateTimeOffset Now = new(2026, 11, 11, 2, 0, 0, TimeSpan.Zero);
+    private static readonly int[] RestrictedIds = [119, 194, 414, 415, 416, 999];
     private static string Asset(string name) => Path.Combine(AppContext.BaseDirectory, "Assets", name);
     private static Exercise[] Catalog() => JsonSerializer.Deserialize<Exercise[]>(File.ReadAllText(Asset("exercises.json")), Options)!;
     private static JsonDocument Review() => JsonDocument.Parse(File.ReadAllText(Asset("hard-floor-locomotion-review.json")));
 
     [Fact]
-    public void EveryReviewedMovementRetainsItsContactsAndExactPhysicalVerdict()
+    public void OctoberReviewMatchesItsCatalogRevision()
     {
-        Exercise[] catalog = Catalog();
-        var byId = catalog.ToDictionary(exercise => exercise.Id);
         using JsonDocument review = Review();
+        int revision = review.RootElement.GetProperty("catalogRevision").GetInt32();
+        IReadOnlyList<Exercise> catalog = WorkoutCatalogPolicy.ForWorkout(Catalog(), revision);
+        var byId = catalog.ToDictionary(exercise => exercise.Id);
         JsonElement[] entries = review.RootElement.GetProperty("entries").EnumerateArray().ToArray();
         Assert.Equal(44, entries.Length);
         Assert.Equal(44, entries.Select(entry => WorkoutModifierPolicy.GetSessionMovementId(byId[entry.GetProperty("id").GetInt32()])).Distinct().Count());
@@ -42,10 +45,56 @@ public sealed class HardFloorLocomotionReviewTests
             if (compatible)
                 Assert.Equal(exercise.OnlyFeetTouchGround, WorkoutModifierPolicy.IsCompatible(exercise, Profile & ~WorkoutModifiers.Floor));
         }
-        Assert.Equal(18, catalog.Where(exercise => exercise.SequenceBlocks.Length > 0 &&
+    }
+
+    [Fact]
+    public void TractionDependentWalksAndBalanceRequireSoftFloor()
+    {
+        Exercise[] catalog = Catalog();
+        var byId = catalog.ToDictionary(exercise => exercise.Id);
+        IReadOnlyList<Exercise> prior = WorkoutCatalogPolicy.ForWorkout(catalog, 108);
+        Assert.Equal(RestrictedIds, prior.Where(exercise =>
+                byId[exercise.Id].HardFloorCompatibility != exercise.HardFloorCompatibility)
+            .Select(exercise => exercise.Id).Order());
+        foreach (int id in RestrictedIds)
+        {
+            Assert.False(WorkoutModifierPolicy.IsCompatible(byId[id], Profile));
+            Assert.True(WorkoutModifierPolicy.IsCompatible(byId[id], Profile & ~WorkoutModifiers.HardFloor));
+        }
+        foreach (int id in new[] { 32, 187, 418, 1050, 1295 })
+            Assert.True(WorkoutModifierPolicy.IsCompatible(byId[id], Profile));
+        Assert.Equal(15, catalog.Where(exercise => exercise.SequenceBlocks.Length > 0 &&
                 exercise.LocomotionSpace == LocomotionSpace.Room && exercise.SequenceBlocks.All(block =>
                     WorkoutModifierPolicy.IsCompatible(byId[block.ExerciseId], Profile)))
             .Select(WorkoutModifierPolicy.GetSessionMovementId).Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NewWorkoutsRespectTheSurfaceEvenWithASavedTiptoeKeep(bool hardFloor)
+    {
+        var state = new WorkoutState
+        {
+            CatalogRevision = 108,
+            SelectedExerciseIds = new() { [$"p{(int)Profile}|{CalfSlot}"] = 119 },
+            PendingScoreUpdates = new() { [119] = 7 },
+            KeptExerciseRootIdsBySelectionGroupId = new() { [CalfSlot] = [119] },
+        };
+        var service = new ExerciseSessionService(Catalog(), new Random(5), () => Now);
+        service.Initialize(state);
+        Assert.DoesNotContain(119, state.SelectedExerciseIds.Values);
+        Assert.Equal(7, state.PendingScoreUpdates[119]);
+        Assert.Equal([119], state.KeptExerciseRootIdsBySelectionGroupId[CalfSlot]);
+
+        WorkoutModifiers modifiers = hardFloor ? Profile : Profile & ~WorkoutModifiers.HardFloor;
+        service.StartWorkout(state, 15, modifiers);
+        Assert.Equal(15, service.GetActiveGroups(state).Count);
+        int[] roots = state.ActiveWorkoutSession!.InitialSelections.Select(selection => selection.RootExerciseId).ToArray();
+        if (hardFloor)
+            Assert.DoesNotContain(roots, RestrictedIds.Contains);
+        else
+            Assert.Contains(119, roots);
     }
 
     [Theory]
@@ -55,39 +104,34 @@ public sealed class HardFloorLocomotionReviewTests
     public void SurfaceMetadataUpgradePreservesExistingWorkoutAndFeedback(string phase)
     {
         Exercise[] catalog = Catalog();
-        using JsonDocument review = Review();
-        HashSet<int> changedIds = review.RootElement.GetProperty("entries").EnumerateArray()
-            .Where(entry => entry.GetProperty("compatibility").GetString() == "Compatible")
-            .Select(entry => entry.GetProperty("id").GetInt32()).ToHashSet();
-        JsonArray oldRecords = JsonNode.Parse(File.ReadAllText(Asset("exercises.json")))!.AsArray();
-        foreach (JsonNode? record in oldRecords)
-            if (changedIds.Contains(record!["id"]!.GetValue<int>()))
-                record["hardFloorCompatibility"] = "Incompatible";
-        Exercise[] previousCatalog = JsonSerializer.Deserialize<Exercise[]>(oldRecords.ToJsonString(), Options)!;
-        WorkoutGroup group = MassGroupingTaxonomy.GetResolution(30).Groups.Single(group =>
-            group.CanonicalGroups.Contains(CanonicalMuscleGroup.AbdominalWall));
+        IReadOnlyList<Exercise> previousCatalog = WorkoutCatalogPolicy.ForWorkout(catalog, 108);
+        WorkoutGroup group = MassGroupingTaxonomy.GetResolution(30).Groups.Single(group => group.Id == CalfSlot);
         var state = new WorkoutState
         {
-            CatalogRevision = 100, ActiveCatalogRevision = 100, ActiveWorkoutMinutes = 30,
+            CatalogRevision = 108, ActiveCatalogRevision = 108, ActiveWorkoutMinutes = 30,
             ActiveWorkoutModifiers = Profile, LastWorkoutModifiers = Profile,
             ActiveDurationSelectionGroupIds = [group.Id], ActiveSelectionGroupOrder = [group.Id],
             ActiveSetupOrderVersion = 1,
-            SelectedExerciseIds = new() { [$"p{(int)Profile}|{group.Id}"] = 1223 },
-            PendingScoreUpdates = new() { [1223] = 7 }, LastKeptExerciseIds = [1223],
-            KeptExerciseRootIdsBySelectionGroupId = new() { [group.Id] = [1223] },
+            SelectedExerciseIds = new() { [$"p{(int)Profile}|{group.Id}"] = 119 },
+            PendingScoreUpdates = new() { [119] = 7 }, LastKeptExerciseIds = [119],
+            KeptExerciseRootIdsBySelectionGroupId = new() { [group.Id] = [119] },
         };
-        DateTimeOffset now = new(2026, 10, 31, 5, 0, 0, TimeSpan.Zero);
-        var oldService = new ExerciseSessionService(previousCatalog, new Random(5), () => now);
+        var oldService = new ExerciseSessionService(previousCatalog, new Random(5), () => Now);
         oldService.Initialize(state);
         WorkoutGroup next = oldService.GetNextGroup(state)!;
-        if (phase == "Movement") oldService.BeginMovement(state, next, 32000, now.ToUnixTimeMilliseconds() + 32000);
-        if (phase == "Rest") oldService.BeginRest(state, next, now.ToUnixTimeMilliseconds() + 15000);
-        state.CatalogRevision = 100;
+        if (phase == "Movement") oldService.BeginMovement(state, next, 32000, Now.ToUnixTimeMilliseconds() + 32000);
+        if (phase == "Rest") oldService.BeginRest(state, next, Now.ToUnixTimeMilliseconds() + 15000);
+        state.CatalogRevision = 108;
         WorkoutState saved = JsonSerializer.Deserialize<WorkoutState>(JsonSerializer.Serialize(state, Options), Options)!;
-        var restoredService = new ExerciseSessionService(catalog, new Random(8), () => now);
-        restoredService.Initialize(state);
+        var restoredService = new ExerciseSessionService(catalog, new Random(8), () => Now);
+        restoredService.RestoreAfterReopen(state);
         Assert.Equal(CatalogMigrationRules.CurrentCatalogRevision, state.CatalogRevision);
-        Assert.Equal(100, state.ActiveCatalogRevision);
+        Assert.Equal(108, state.ActiveCatalogRevision);
+        WorkoutGroup restoredRound = restoredService.GetNextGroup(state)!;
+        Assert.Equal(next.Id, restoredRound.Id);
+        Assert.Equal(119, restoredService.GetSelectedExercise(state, restoredRound).Id);
+        if (phase == "Movement") Assert.True(state.PendingMovementPausedByUser);
+        if (phase == "Rest") Assert.True(state.PendingRestPausedByUser);
         Assert.Equal(JsonSerializer.Serialize(saved.SelectedExerciseIds, Options), JsonSerializer.Serialize(state.SelectedExerciseIds, Options));
         Assert.Equal(JsonSerializer.Serialize(saved.ActiveSelectionGroupOrder, Options), JsonSerializer.Serialize(state.ActiveSelectionGroupOrder, Options));
         Assert.Equal(JsonSerializer.Serialize(saved.ActiveSetCountsBySelectionGroupId, Options), JsonSerializer.Serialize(state.ActiveSetCountsBySelectionGroupId, Options));

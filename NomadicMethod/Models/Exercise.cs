@@ -6,6 +6,7 @@ public sealed class Exercise
     private ExerciseDirectionSequence _directionSequence;
     private string _video = "";
     private ExerciseSequenceBlock[] _sequenceBlocks = [];
+    private ExerciseHardFloorCompatibility _hardFloorCompatibility = ExerciseHardFloorCompatibility.Unreviewed;
     private ExerciseShyCompatibility _shyCompatibility = ExerciseShyCompatibility.Unreviewed;
     private CanonicalMuscleGroup[] _secondaryCanonicalGroups = [];
     public const int MinimumMuscularDemand = 0;
@@ -49,8 +50,8 @@ public sealed class Exercise
     public ExerciseInsectCompatibility InsectCompatibility { get; init; } =
         ExerciseInsectCompatibility.Unreviewed;
 
-    public ExerciseHardFloorCompatibility HardFloorCompatibility { get; init; } =
-        ExerciseHardFloorCompatibility.Unreviewed;
+    public ExerciseHardFloorCompatibility HardFloorCompatibility
+        { get => _hardFloorCompatibility; init => _hardFloorCompatibility = value; }
 
     public ExerciseUpperBodyClothingRequirement UpperBodyClothingRequirement
         { get; init; } = ExerciseUpperBodyClothingRequirement.Unreviewed;
@@ -97,7 +98,8 @@ public sealed class Exercise
     public Exercise WithWorkoutMetadata(ExerciseSideSequence sides,
         ExerciseSequenceBlock[] blocks, ExerciseShyCompatibility shy,
         CanonicalMuscleGroup[]? secondaryGroups = null,
-        ExerciseDirectionSequence? directions = null, string? video = null)
+        ExerciseDirectionSequence? directions = null, string? video = null,
+        ExerciseHardFloorCompatibility? hardFloorCompatibility = null)
     {
         Exercise copy = (Exercise)MemberwiseClone();
         copy._sideSequence = sides;
@@ -106,6 +108,7 @@ public sealed class Exercise
         copy._secondaryCanonicalGroups = secondaryGroups ?? _secondaryCanonicalGroups;
         copy._directionSequence = directions ?? _directionSequence;
         copy._video = video ?? _video;
+        copy._hardFloorCompatibility = hardFloorCompatibility ?? _hardFloorCompatibility;
         return copy;
     }
 

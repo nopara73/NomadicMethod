@@ -107,6 +107,17 @@ if ($hardFloorAirborneImpactExercises.Count -gt 0) {
         (@($hardFloorAirborneImpactExercises.id) -join ', '))
 }
 
+# These gait names describe the loaded contact throughout each step.
+$heelOrTiptoeWalkPattern = '(?i)\b(?:tip[ -]?toe|heel)[ -]+walk(?:s|ing)?\b'
+$hardFloorHeelOrTiptoeWalks = @($catalog | Where-Object {
+    [string]$_.name -match $heelOrTiptoeWalkPattern -and
+        [string]$_.hardFloorCompatibility -ne 'Incompatible'
+})
+if ($hardFloorHeelOrTiptoeWalks.Count -gt 0) {
+    throw ('Heel walks and tiptoe walks require a soft floor: {0}.' -f
+        ($hardFloorHeelOrTiptoeWalks.id -join ', '))
+}
+
 $recordsById = @{}
 foreach ($exercise in $catalog) {
     $recordsById[[int]$exercise.id] = $exercise

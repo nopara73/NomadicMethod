@@ -230,7 +230,7 @@ test("new direct movements preserve existing anatomy, sequence and feedback", ()
   assert.equal(heel.sequenceBlocks.length, 1);
   assert.equal(isCompatibleWithWorkoutModifiers(chair, WORKOUT_MODIFIERS.Insect), false);
   assert.equal(isCompatibleWithWorkoutModifiers(catalog.find((exercise) => exercise.id === 194),
-    WORKOUT_MODIFIERS.HardFloor), false);
+    WORKOUT_MODIFIERS.HardFloor | WORKOUT_MODIFIERS.RoomLocomotion), false);
   const state = createDefaultState();
   state.catalogRevision = 75;
   const oldCatalog = catalog.filter((exercise) => ![1028, 1029].includes(exercise.id));

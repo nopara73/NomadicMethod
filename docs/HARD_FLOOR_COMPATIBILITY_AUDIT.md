@@ -23,16 +23,18 @@ An exercise is `Incompatible` when its demonstrated execution makes a rigid,
 slippery floor meaningfully less ergonomic or requires dependable traction
 through one of these audited mechanisms:
 
-- heel or forefoot loading that actually requires cushioning or dependable
-  traction in the demonstrated execution; ordinary controlled vertical calf
-  raises do not become incompatible merely because the heel lifts;
+- repeated steps and turnarounds supported only by the heels or forefeet,
+  including slow heel and tiptoe walks, and concentrated loading that needs
+  cushioning or dependable traction. Controlled vertical calf raises with
+  both feet staying in place can remain compatible;
 - repeated jumping or landing;
 - running or rapid foot impact;
 - deliberate stomping;
 - forceful lateral push-offs, rapid reversals or loaded direction changes that depend on traction;
 - a traction-loaded wide, split, lunge, or staggered stance;
 - pivoting strikes, stance-driven boxing movements, or forceful kicks; or
-- wall or balance loading that depends on reliable floor traction.
+- wall or balance loading that depends on reliable floor traction, including
+  the fixed-thumb head movements demonstrated with the heels held up.
 
 Ordinary planted standing, controlled straight-line stepping, vertical
 squatting and calf raises, static single-leg balance, mobility, and upper-body work remains
@@ -48,9 +50,18 @@ See the [44-movement locomotion review](HARD_FLOOR_LOCOMOTION_REVIEW_2026_10_31.
 
 ## Current result
 
-- `Compatible`: 427 exercises
-- `Incompatible`: 492 exercises
+- `Compatible`: 437 exercises
+- `Incompatible`: 497 exercises
 - `Unreviewed`: 0 exercises
+
+Revision 109 reviewed the packaged demos after a report about tiptoe walking.
+Tiptoe Walking Back and Forth (119) turns around with the heels raised, and
+Heel Walks (194) supports each step on the heels. The fixed-thumb tiptoe
+turns, nods and tilts (414–416) hold the heels up during repeated head
+movements. Deep-Squat Walk (999) transfers load sideways in a deep, wide
+stance and reverses direction. These exercises require a stable soft floor
+in new workouts. Android refreshes the catalog in place, and both platforms
+retain the catalog compatibility used by already saved workouts.
 
 ## Earlier migrations
 

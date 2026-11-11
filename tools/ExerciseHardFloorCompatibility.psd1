@@ -2,14 +2,14 @@
     # Hard-floor compatibility is an ergonomic and traction judgment, not a
     # difficulty score. "Hard Floor" always means an ordinary rigid indoor
     # slippery surface. Compatible exercises do not require
-    # cushioning or dependable lateral/rotational traction. Forefoot contact alone
-    # is not evidence of either: assess actual impact and shear, not heel elevation.
+    # cushioning or dependable lateral/rotational traction. Review heel- or
+    # forefoot-only gait and balance on raised heels even at a slow pace.
     # Incompatible
     # exercises remain available when the user selects a stable soft surface.
     Compatible = @(
         1741, 1742, 1743, 1744,
         # Exact locomotion review, 31 October 2026; controlled steps and load transfers.
-        119, 194, 999, 1063, 1076, 1131, 1212, 1263, 1265, 1271, 1432,
+        1063, 1076, 1131, 1212, 1263, 1265, 1271, 1432,
         1069,
         1734, 1735, 1736, 1737, 1738, 1739, 1740,
         1730, 1731, 1732, 1733,
@@ -41,7 +41,7 @@
         1028, 1029,
         1027,
         1025,
-        114, 138, 141, 191, 197, 212, 389, 414, 415, 416, 549, 550, 551, 552, 555, 557, 570, 571,
+        114, 138, 141, 191, 197, 212, 389, 549, 550, 551, 552, 555, 557, 570, 571,
         16, 255, 272, 295, 562, 569,
         581, 582,
         187, 252, 253, 254, 565, 566,
@@ -81,11 +81,13 @@
     # favorable classification.
     IncompatibleByReason = @{
         ConcentratedHeelOrForefootLoading = @(
+            119, 194,
         1727,
             1425,
             139, 140, 162, 166, 172, 198, 201, 273, 561, 575, 578, 583, 987
         )
         TractionDependentWallOrBalanceLoading = @(
+            414, 415, 416,
             1403, 1404,
             134, 175, 218, 563, 564, 567, 568, 574, 911, 913
         )
@@ -108,6 +110,7 @@
             466
         )
         LateralTravelOrDirectionChange = @(
+            999,
         1706, 1707, 1708,
         1531, 1535,
             1424,

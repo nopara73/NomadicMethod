@@ -28,7 +28,8 @@ public static class CatalogMigrationRules
     // Revision 107 adds four immutable context-response tasks over existing physical families.
     // Revision 108 corrects the seated V-balance to its demonstrated hold.
     // The display alias retains the same identity, feedback and workout geometry.
-    public const int CurrentCatalogRevision = 108;
+    // Revision 109 restricts traction-dependent walking and balance on Hard Floor.
+    public const int CurrentCatalogRevision = 109;
     private const int HardFloorSlipperinessCatalogRevision = 53;
     private const int ReusedShyAuditCatalogRevision = 70;
     private const int LastCumulativeWorkoutStateRevision = 3;

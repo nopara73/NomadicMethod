@@ -1078,6 +1078,18 @@
           ]
         }
       ]
+    },
+    {
+      "beforeRevision": 109,
+      "exercises": [],
+      "hardFloorCompatibility": {
+        "119": "Compatible",
+        "194": "Compatible",
+        "414": "Compatible",
+        "415": "Compatible",
+        "416": "Compatible",
+        "999": "Compatible"
+      }
     }
   ]
 }

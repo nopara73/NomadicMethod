@@ -281,7 +281,7 @@ public sealed class CatalogCompletionTests
         Assert.Single(heel.SequenceBlocks);
         Assert.False(WorkoutModifierPolicy.IsCompatible(chair, WorkoutModifiers.Insect));
         Assert.False(WorkoutModifierPolicy.IsCompatible(
-            catalog.Single(exercise => exercise.Id == 194), WorkoutModifiers.HardFloor));
+            catalog.Single(exercise => exercise.Id == 194), WorkoutModifiers.HardFloor | WorkoutModifiers.RoomLocomotion));
 
         Dictionary<int, StoredExerciseSnapshot> stored = catalog
             .Where(exercise => exercise.Id is not (1028 or 1029))

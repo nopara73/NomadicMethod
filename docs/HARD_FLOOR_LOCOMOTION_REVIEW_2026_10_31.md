@@ -1,5 +1,7 @@
 # Hard Floor locomotion review — 31 October 2026
 
+Catalog revision 109 supersedes the verdicts for 119, 194 and 999. See the [current Hard Floor audit](HARD_FLOOR_COMPATIBILITY_AUDIT.md).
+
 The complete review covers all 44 excluded Room locomotion movements at catalog revision 100. Eleven classifications were overly broad; 33 exclusions remain supported by the packaged action. Room locomotion availability with Floor and Hard Floor enabled rises from seven to 18 distinct movements before fitness, recovery, preferences and the other independent filters are applied. The catalog still contains 51 Room and 10 Field movements.
 
 Hard Floor keeps its existing meaning: an ordinary rigid indoor surface with reduced traction, not a wet or oily floor. Ordinary shoes remain supported. A movement is not excluded merely for using the forefoot, heel, hands, a travel lane or a mat in its demonstration. The review checks the actual loaded contacts, cadence, take-off and landing, sliding, planted pivots and shear. Controlled placements of an unloaded limb are distinguished from forceful push-offs. Difficulty alone is not a surface mechanism.

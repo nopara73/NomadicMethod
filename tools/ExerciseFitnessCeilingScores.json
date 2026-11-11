@@ -3,8 +3,8 @@
   "status": "provisional",
   "assessedOn": "2026-10-31",
   "blockSeconds": 45,
-  "catalogRevision": 108,
-  "catalogSha256": "0c4d3349e77a2532b04e91016e8370a05346f0b61f7dbb60e70c2b48ffcb7aef",
+  "catalogRevision": 109,
+  "catalogSha256": "d5ddae963a349727304f8e73c19596e79679c4d5f527a09715d401ec3f4c7628",
   "dimensions": [
     "cardiorespiratoryEndurance",
     "muscularStrength",

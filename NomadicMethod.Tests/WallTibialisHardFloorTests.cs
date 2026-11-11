@@ -60,7 +60,7 @@ public sealed class WallTibialisHardFloorTests
     [InlineData(93)]
     public void CorrectionPreservesUnfinishedLineupAndFeedback(int revision)
     {
-        JsonNode legacyJson = JsonSerializer.SerializeToNode(Catalog(), Options)!;
+        JsonNode legacyJson = JsonSerializer.SerializeToNode(WorkoutCatalogPolicy.ForWorkout(Catalog(), revision), Options)!;
         JsonNode tibialis = legacyJson.AsArray().Single(exercise => exercise!["Id"]!.GetValue<int>() == 165)!;
         tibialis["UpperBodyClothingRequirement"] = "ClothingRequired";
         if (revision == 92) tibialis["HardFloorCompatibility"] = "Incompatible";

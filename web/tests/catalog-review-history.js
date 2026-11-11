@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { exerciseIdentityName } from "../exercise-names.js";
+import { frozenWorkoutProtocols } from "../workout-protocol-history.js";
 
 const names = JSON.parse(readFileSync(new URL(
   "../../NomadicMethod/Assets/exercise_names.json", import.meta.url), "utf8"));
@@ -52,6 +53,11 @@ const contextReview = JSON.parse(readFileSync(new URL(
 // later surface correction when comparing metadata from an earlier review.
 export function beforeSurfaceReview(exercise, reviewedRevision) {
   exercise = beforeNameReview(exercise);
+  for (const snapshot of frozenWorkoutProtocols.laterSnapshots.toReversed()) {
+    const compatibility = snapshot.hardFloorCompatibility?.[exercise.id];
+    if (reviewedRevision < snapshot.beforeRevision && compatibility !== undefined)
+      exercise = { ...exercise, hardFloorCompatibility: compatibility };
+  }
   const amendment = [...varietyReview.metadataAmendments, ...contextReview.metadataAmendments]
     .find(entry => entry.id === exercise.id);
   const amendmentRevision = contextReview.metadataAmendments.includes(amendment) ? contextReview.catalogRevision : varietyReview.catalogRevision;

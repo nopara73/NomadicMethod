@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { WorkoutSession, createDefaultState, getResolution,
+import { WorkoutSession, createDefaultState, getResolution, getWorkoutCatalog,
   isCompatibleWithWorkoutModifiers, WORKOUT_MODIFIERS as M } from "../workout.js";
 
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
@@ -34,7 +34,7 @@ test("a saved wall tibialis Keep is available for the hard-floor shin slot", () 
 
 for (const revision of [92, 93]) {
 test(`the compatibility correction preserves an unfinished revision-${revision} lineup and feedback`, () => {
-  const legacyCatalog = structuredClone(catalog);
+  const legacyCatalog = structuredClone(getWorkoutCatalog(catalog, revision));
   const legacyTibialis = legacyCatalog.find(exercise => exercise.id === 165);
   legacyTibialis.upperBodyClothingRequirement = "ClothingRequired";
   if (revision === 92) legacyTibialis.hardFloorCompatibility = "Incompatible";
