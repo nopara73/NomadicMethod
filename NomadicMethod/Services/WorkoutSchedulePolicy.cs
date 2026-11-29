@@ -21,6 +21,11 @@ public static class WorkoutSchedulePolicy
 
     public readonly record struct Setup(int Station, bool Floor);
 
+    internal static bool UsesHandsOnFloor(Exercise root,
+        IReadOnlyDictionary<int, Exercise> exercisesById) =>
+        root.SequenceBlocks.Any(block => (exercisesById[block.ExerciseId].FloorContactPoints &
+            ExerciseFloorContact.Hands) != 0);
+
     public static Setup GetSequenceSetup(Exercise root,
         IReadOnlyDictionary<int, Exercise> exercisesById, WorkoutModifiers modifiers)
     {
@@ -85,6 +90,8 @@ public static class WorkoutSchedulePolicy
         {
             int[] standing = members[g].Where(i => !setups[i].Floor).Order().ToArray();
             int[] floor = members[g].Where(i => setups[i].Floor).Order().ToArray();
+            if (modifiers.HasFlag(WorkoutModifiers.HardFloor) && floor.Length > 1)
+                SpaceHandsOnFloor(floor, i => UsesHandsOnFloor(root(ranked[i]), exercisesById));
             int[] forward = [.. standing, .. floor];
             visits.Add(new(g, stations[g], setups[forward[0]].Floor,
                 setups[forward[^1]].Floor, forward));
@@ -167,6 +174,23 @@ public static class WorkoutSchedulePolicy
             last = selected;
         }
         return result.ToArray();
+    }
+
+    private static void SpaceHandsOnFloor(int[] floor, Func<int, bool> usesHands)
+    {
+        var hands = new Queue<int>(floor.Where(usesHands));
+        if (hands.Count < 2) return;
+        var others = new Queue<int>(floor.Where(i => !usesHands(i)));
+        bool previousUsedHands = false;
+        for (int i = 0; i < floor.Length; i++)
+        {
+            // Preserve rank within each kind of floor exercise. Keep enough
+            // exercises without hand contact to separate the remaining ones.
+            bool nextUsesHands = hands.Count > 0 && (others.Count == 0 ||
+                !previousUsedHands && (hands.Count > others.Count || hands.Peek() < others.Peek()));
+            floor[i] = (nextUsesHands ? hands : others).Dequeue();
+            previousUsedHands = nextUsesHands;
+        }
     }
 
     internal static T[][] GroupIntoCircuits<T>(IReadOnlyList<T> ordered,

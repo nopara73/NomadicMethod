@@ -95,6 +95,7 @@
     <Compile Include="..\NomadicMethod\Services\ExerciseSessionService.cs" Link="Production\Services\ExerciseSessionService.cs" />
     <Compile Include="..\NomadicMethod\Services\WorkoutSessionEditing.cs" Link="Production\Services\WorkoutSessionEditing.cs" />
     <Compile Include="..\NomadicMethod\Services\WorkoutEligibilityPlanning.cs" Link="Production\Services\WorkoutEligibilityPlanning.cs" />
+    <Compile Include="..\NomadicMethod\Services\WorkoutHardFloorPlanning.cs" Link="Production\Services\WorkoutHardFloorPlanning.cs" />
     <Compile Include="..\NomadicMethod\Data\WorkoutJsonContext.cs" Link="Production\Data\WorkoutJsonContext.cs" />
     <None Include="..\web\tests\fixtures\eligibility-planning-cases.json" Link="Assets\eligibility-planning-cases.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\NomadicMethod\Services\AtomicSequenceLineupSolver.cs" Link="Production\Services\AtomicSequenceLineupSolver.cs" />
@@ -165,5 +166,6 @@
   <ItemGroup>
     <None Include="..\web\tests\fixtures\setup-order-cases.json" Link="Assets\setup-order-cases.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\web\tests\fixtures\circuit-schedule.json" Link="Assets\circuit-schedule.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\web\tests\fixtures\hard-floor-schedule.json" Link="Assets\hard-floor-schedule.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

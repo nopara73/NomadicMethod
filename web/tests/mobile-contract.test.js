@@ -1998,7 +1998,7 @@ test("workout transport controls are functional and muscle labels stay hidden", 
   );
   assert.match(
     workoutModule,
-    /chooseLongWorkoutAllocation\(startedSelectionGroupIds\)/,
+    /chooseLongWorkoutAllocation\(startedSelectionGroupIds(?:,|\))/,
   );
   assert.doesNotMatch(mainActivity, /_workoutGroupName/);
   assert.doesNotMatch(webApp, /workoutGroupName/);

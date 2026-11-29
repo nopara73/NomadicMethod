@@ -307,6 +307,7 @@ public sealed partial class ExerciseSessionService
         var previousExtra = state.ActiveExtraSetSelectionGroupIds;
         var previousOrder = state.ActiveSelectionGroupOrder;
         var previousSetOrderPrefix = state.ActiveSetOrderPrefix;
+        int previousUnfilledHardFloorBlocks = state.ActiveUnfilledHardFloorBlocks;
         var previousRetained = state.ActiveModifierRetainedSelectionGroupIds;
         var previousSingleDirections = state.ActiveSingleDirectionExerciseIds;
         bool applied = false;
@@ -351,6 +352,7 @@ public sealed partial class ExerciseSessionService
                     ApplyLongWorkoutAllocation(state, ChooseLongWorkoutAllocation(state, locked));
                     ReconcileLineupWithScheduledPhases(state, locked);
                     BroadenRejectedSelectionSlots(state, locked);
+                    ResolveHardFloorAdjacency(state, locked);
                     WorkoutGroup[] resized = GetActiveGroups(state).ToArray();
                     bool currentSetsPreserved = priorRounds.Where(round => round.SelectionKey == current.SelectionKey)
                         .Select(round => round with { Order = 0 })
@@ -392,6 +394,7 @@ public sealed partial class ExerciseSessionService
             state.ActiveExtraSetSelectionGroupIds = previousExtra;
             state.ActiveSelectionGroupOrder = previousOrder;
             state.ActiveSetOrderPrefix = previousSetOrderPrefix;
+            state.ActiveUnfilledHardFloorBlocks = previousUnfilledHardFloorBlocks;
             state.ActiveModifierRetainedSelectionGroupIds = previousRetained;
             state.ActiveSingleDirectionExerciseIds = previousSingleDirections;
             UseWorkoutCatalog(state);

@@ -46,6 +46,13 @@ selections that have finished their sets. A circuit with one exercise does its
 sets consecutively. The end of a set can lead to another exercise after rest.
 Feedback still follows the last block of the last set for each selection.
 
+With Hard Floor on, a floor exercise without hand contact can separate two
+hands-on-floor selections in the same run. When consecutive hand contacts
+would recur in a later lap, the planner can redistribute extra sets. If a
+conflict remains, it replaces or drops a whole selection and fills available
+time with complete sets. The floor run stays together. Completed work and
+protected current sets stay in their saved order.
+
 Persisted selection order takes precedence over routing on reopen.
 `ActiveSetupOrderVersion = 2` identifies circuit workouts. Earlier workouts keep
 their saved set order. Workouts without either a version or a saved order keep

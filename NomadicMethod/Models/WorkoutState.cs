@@ -77,6 +77,9 @@ public sealed class WorkoutState
 
     public Dictionary<string, int> ActiveSetCountsBySelectionGroupId { get; set; } = [];
 
+    // A Hard Floor omission can leave time that cannot fit a complete set.
+    public int ActiveUnfilledHardFloorBlocks { get; set; }
+
     // The active schedule keeps a stable logical order even when unfinished
     // selections are rebuilt after a mid-workout equipment change.
     public List<string> ActiveSelectionGroupOrder { get; set; } = [];

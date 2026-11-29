@@ -1,0 +1,71 @@
+[
+  {
+    "name": "Standing work stays together while a seated exercise separates hands-on-floor work",
+    "minutes": 5,
+    "hardFloor": true,
+    "exercises": [
+      { "id": 2101, "primary": "IntrinsicHand" },
+      { "id": 2102, "primary": "AbdominalWall", "floor": true, "demand": 0, "pairedSides": true, "blocks": [2102, 2102] },
+      { "id": 2103, "primary": "SpinalExtensors", "floor": true, "demand": 2 },
+      { "id": 2104, "primary": "HipFlexors", "floor": true, "handsFreeFloor": true }
+    ],
+    "expected": [2101, 2102, 2102, 2104, 2103]
+  },
+  {
+    "name": "Extra sets go to the seated exercise when a later lap would put hand exercises together",
+    "minutes": 5,
+    "hardFloor": true,
+    "exercises": [
+      { "id": 2102, "primary": "AbdominalWall", "floor": true, "demand": 0, "setCount": 2 },
+      { "id": 2103, "primary": "SpinalExtensors", "floor": true, "demand": 2, "setCount": 2 },
+      { "id": 2104, "primary": "HipFlexors", "floor": true, "handsFreeFloor": true }
+    ],
+    "expected": [2102, 2104, 2103, 2104, 2104]
+  },
+  {
+    "name": "An eligible replacement keeps the slot without alternating between standing and floor work",
+    "minutes": 5,
+    "hardFloor": true,
+    "exercises": [
+      { "id": 2101, "primary": "IntrinsicHand", "setCount": 2 },
+      { "id": 2102, "primary": "AbdominalWall", "floor": true, "demand": 0, "pairedSides": true, "blocks": [2102, 2102] },
+      { "id": 2103, "primary": "SpinalExtensors", "floor": true, "demand": 2 },
+      { "id": 2105, "primary": "SpinalExtensors", "availableOnly": true }
+    ],
+    "expectedSelections": [2101, 2102, 2105],
+    "expectedBlockCount": 5
+  },
+  {
+    "name": "A conflicting selection is omitted when standing would be the only separator",
+    "minutes": 5,
+    "hardFloor": true,
+    "exercises": [
+      { "id": 2101, "primary": "IntrinsicHand", "setCount": 2 },
+      { "id": 2102, "primary": "AbdominalWall", "floor": true, "demand": 0, "pairedSides": true, "blocks": [2102, 2102] },
+      { "id": 2103, "primary": "SpinalExtensors", "floor": true, "demand": 2 }
+    ],
+    "expectedSelections": [2101, 2102],
+    "expectedBlockCount": 5
+  },
+  {
+    "name": "Whole sets are kept when the remaining selection cannot fill the full duration",
+    "minutes": 5,
+    "hardFloor": true,
+    "exercises": [
+      { "id": 2102, "primary": "AbdominalWall", "floor": true, "demand": 0, "pairedSides": true, "blocks": [2102, 2102] },
+      { "id": 2103, "primary": "SpinalExtensors", "floor": true, "demand": 2, "blocks": [2103, 2103, 2103] }
+    ],
+    "expected": [2102, 2102, 2102, 2102]
+  },
+  {
+    "name": "Soft-floor workouts can keep consecutive hands-on-floor selections",
+    "minutes": 5,
+    "hardFloor": false,
+    "exercises": [
+      { "id": 2101, "primary": "IntrinsicHand", "setCount": 2 },
+      { "id": 2102, "primary": "AbdominalWall", "floor": true, "demand": 0, "pairedSides": true, "blocks": [2102, 2102] },
+      { "id": 2103, "primary": "SpinalExtensors", "floor": true, "demand": 2 }
+    ],
+    "expected": [2101, 2101, 2102, 2102, 2103]
+  }
+]

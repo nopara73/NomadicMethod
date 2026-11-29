@@ -16,7 +16,7 @@ function makeExercise(spec) {
     mirrorRelationship: spec.mirror ? "BenefitsGreatly" : "Agnostic",
     minimumMirrorCoverage: spec.mirror ? "FullBody" : "None",
     onlyFeetTouchGround: !spec.floor,
-    floorContactPoints: spec.floor ? "Feet, Hands" : "Feet",
+    floorContactPoints: spec.handsFreeFloor ? "Feet, Hips" : spec.floor ? "Feet, Hands" : "Feet",
     hardFloorCompatibility: spec.soft ? "Incompatible" : "Compatible",
     locomotionSpace: spec.locomotion ?? "None",
     maxSpaceMeters: spec.locomotion === "Field" ? 12 : spec.locomotion === "Room" ? 6 : 2,
@@ -142,6 +142,87 @@ test("a pre-logging Ready workout retains its old demand order", () => {
 
 const circuitFixture = JSON.parse(readFileSync(new URL("./fixtures/circuit-schedule.json", import.meta.url)));
 const circuitCatalog = [...catalog, ...circuitFixture.exercises.map(makeExercise)];
+
+const hardFloorCases = JSON.parse(readFileSync(new URL("./fixtures/hard-floor-schedule.json", import.meta.url)));
+function hardFloorWorkout(fixture) {
+  const state = createDefaultState();
+  const modifiers = profile | (fixture.hardFloor ? WORKOUT_MODIFIERS.HardFloor : 0);
+  Object.assign(state, {
+    activeWorkoutMinutes: fixture.minutes,
+    activeWorkoutModifiers: modifiers,
+    catalogRevision: CURRENT_CATALOG_REVISION,
+    activeCatalogRevision: CURRENT_CATALOG_REVISION,
+    activeCoverageAccountingVersion: 2,
+    activeSetupOrderVersion: 2,
+    activeDurationSelectionGroupIds: [],
+  });
+  for (const spec of fixture.exercises.filter(spec => !spec.availableOnly)) {
+    const group = getResolution(30).groups.find(item => item.canonicalGroups.includes(spec.primary));
+    state.activeDurationSelectionGroupIds.push(group.id);
+    state.selectedExerciseIds["p" + modifiers + "|" + group.id] = spec.id;
+    state.activeSetCountsBySelectionGroupId[group.id] = spec.setCount ?? 1;
+    if (spec.setCount > 1) state.activeExtraSetSelectionGroupIds.push(group.id);
+  }
+  const exercises = fixture.exercises.map(makeExercise);
+  const session = new WorkoutSession(exercises, state, () => 0);
+  session.activatePreparedWorkout();
+  return { session, exercises };
+}
+
+for (const fixture of hardFloorCases) {
+  test(fixture.name, () => {
+    const { session, exercises } = hardFloorWorkout(fixture);
+    const rounds = session.getActiveGroups();
+    const ids = rounds.map(round => session.getSelectedExercise(round).id);
+    if (fixture.expected) assert.deepEqual(ids, fixture.expected);
+    else {
+      assert.deepEqual([...new Set(ids)].sort((a, b) => a - b), fixture.expectedSelections);
+      assert.equal(ids.length, fixture.expectedBlockCount);
+    }
+    for (const round of rounds.filter(item => item.sequenceBlockIndex === 0)) {
+      const set = rounds.slice(round.order - 1, round.order - 1 + round.sequenceBlockCount);
+      assert.deepEqual(set.map(item => item.sequenceBlockIndex),
+        Array.from({ length: round.sequenceBlockCount }, (_, index) => index));
+      assert.ok(set.every(item => getSelectionKey(item) === getSelectionKey(round) &&
+        item.setNumber === round.setNumber));
+    }
+
+    const reopened = new WorkoutSession(exercises, parseStoredState(JSON.stringify(session.state)), () => 0);
+    reopened.restoreAfterReopen();
+    assert.deepEqual(reopened.getActiveGroups(), rounds);
+    if (rounds.length < fixture.minutes) {
+      while (!reopened.state.workoutCompleted) completeBlock(reopened);
+      assert.equal(reopened.state.workoutHistory.at(-1).workoutMinutes, rounds.length);
+    }
+  });
+}
+
+test("Enabling Hard Floor preserves performed work and removes the conflict", () => {
+  const { session } = hardFloorWorkout(hardFloorCases.find(fixture => !fixture.hardFloor));
+  completeBlock(session);
+  completeBlock(session);
+  const performed = session.getActiveGroups().slice(0, 2);
+  const blocks = structuredClone(session.state.activeWorkoutSession.blocks);
+
+  session.reconfigureActiveWorkout(session.state.activeWorkoutModifiers | WORKOUT_MODIFIERS.HardFloor,
+    session.getNextGroup().id);
+
+  const replanned = session.getActiveGroups();
+  assert.deepEqual(replanned.slice(0, 2), performed);
+  assert.deepEqual(session.state.activeWorkoutSession.blocks, blocks);
+  assert.equal(new Set(replanned.slice(2).map(round => session.getSelectedExercise(round).id)).size, 1);
+});
+
+test("Shuffle cannot introduce consecutive hands-on-floor selections", () => {
+  const { session } = hardFloorWorkout(hardFloorCases.find(fixture => fixture.expectedSelections?.includes(2105)));
+  let current = session.getNextGroup();
+  while (session.getSelectedExercise(current).id !== 2105) {
+    completeBlock(session);
+    current = session.getNextGroup();
+    assert.ok(current);
+  }
+  assert.equal(session.canShuffleNextExercise(current), false);
+});
 
 function circuitWorkout(setupOrderVersion = 2) {
   const state = createDefaultState();

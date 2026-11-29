@@ -1681,6 +1681,7 @@ export function createWorkoutSchedule(
   modifiers = WORKOUT_MODIFIERS.None,
   setupOrderVersion = 1,
   setOrderPrefix = [],
+  unfilledHardFloorBlocks = 0,
 ) {
   if (!SUPPORTED_MINUTES.includes(minutes)) {
     throw new RangeError("Unsupported workout duration.");
@@ -1767,7 +1768,9 @@ export function createWorkoutSchedule(
       }));
     }
   }
-  if (rounds.length !== minutes) {
+  if (rounds.length !== minutes - unfilledHardFloorBlocks ||
+      (unfilledHardFloorBlocks !== 0 &&
+        ((modifiers & WORKOUT_MODIFIERS.HardFloor) === 0 || rounds.length === 0))) {
     throw new Error(
       `The ${minutes}-minute workout scheduled ${rounds.length} exercise blocks.`,
     );
@@ -2158,6 +2161,24 @@ export function getSequenceSetup(root, exercisesById, modifiers) {
   return { station, floor };
 }
 
+function usesHandsOnFloor(root, exercisesById) {
+  return root.sequenceBlocks.some(block =>
+    (getFloorContactPoints(exercisesById.get(block.exerciseId)) & EXERCISE_FLOOR_CONTACT.Hands) !== 0);
+}
+
+function spaceHandsOnFloor(floor, usesHands) {
+  const hands = floor.filter(usesHands);
+  if (hands.length < 2) return;
+  const others = floor.filter(index => !usesHands(index));
+  let previousUsedHands = false;
+  for (let i = 0; i < floor.length; i++) {
+    const nextUsesHands = hands.length > 0 && (others.length === 0 ||
+      !previousUsedHands && (hands.length > others.length || hands[0] < others[0]));
+    floor[i] = (nextUsesHands ? hands : others).shift();
+    previousUsedHands = nextUsesHands;
+  }
+}
+
 export function orderPlacementsBySetup(placements, exercisesById,
   modifiers = WORKOUT_MODIFIERS.None, current = null) {
   const ranked = [...placements].sort((a, b) =>
@@ -2201,6 +2222,8 @@ export function orderPlacementsBySetup(placements, exercisesById,
   for (let g = 0; g < stations.length; g++) {
     const standing = members[g].filter(i => !setups[i].floor).sort((a, b) => a - b);
     const floor = members[g].filter(i => setups[i].floor).sort((a, b) => a - b);
+    if ((modifiers & WORKOUT_MODIFIERS.HardFloor) !== 0 && floor.length > 1)
+      spaceHandsOnFloor(floor, i => usesHandsOnFloor(ranked[i].root, exercisesById));
     const indices = [...standing, ...floor];
     choices.push({ group: g, station: stations[g], startsOnFloor: setups[indices[0]].floor,
       endsOnFloor: setups[indices.at(-1)].floor, indices });
@@ -3999,6 +4022,7 @@ export function createDefaultState() {
     activeCatalogRevision: 0,
     activeCoverageAccountingVersion: 0,
     activeSetupOrderVersion: 0,
+    activeUnfilledHardFloorBlocks: 0,
     activeSingleDirectionExerciseIds: [],
     activeWorkoutMinutes: 0,
     activeWorkoutModifiers: WORKOUT_MODIFIERS.None,
@@ -4057,6 +4081,10 @@ function normalizeStateShape(raw) {
   state.activeWorkoutModifiers = raw.activeWorkoutModifiers === undefined
     ? state.activeWorkoutModifiers
     : normalizeWorkoutModifiers(raw.activeWorkoutModifiers);
+  if (Number.isInteger(raw.activeUnfilledHardFloorBlocks) && raw.activeUnfilledHardFloorBlocks > 0 &&
+      raw.activeUnfilledHardFloorBlocks < state.activeWorkoutMinutes &&
+      (state.activeWorkoutModifiers & WORKOUT_MODIFIERS.HardFloor) !== 0)
+    state.activeUnfilledHardFloorBlocks = raw.activeUnfilledHardFloorBlocks;
   state.activeWorkoutIsLightDay = raw.activeWorkoutIsLightDay === true;
   state.workoutCompleted = raw.workoutCompleted === true;
   state.completionAcknowledged = raw.completionAcknowledged === true;
@@ -5190,6 +5218,7 @@ export class WorkoutSession {
     this.setActiveLongWorkoutAllocation();
     this.reconcileLineupWithScheduledPhases();
     this.fillRemainingTimeWithDistinctSelections();
+    this.resolveHardFloorAdjacency();
   }
 
   // Match native preparation and explicit duration edits, never cold reopen.
@@ -5451,6 +5480,7 @@ export class WorkoutSession {
       this.reconcileLineupWithScheduledPhases();
       this.fillRemainingTimeWithDistinctSelections();
     }
+    this.resolveHardFloorAdjacency();
     const keptExerciseIdsAtStart = [...this.state.lastKeptExerciseIds]
       .sort((left, right) => left - right);
     this.state.fitnessProfileEvidenceVersion = FITNESS_EVIDENCE_VERSION;
@@ -5675,6 +5705,7 @@ export class WorkoutSession {
       activeExtraSetSelectionGroupIds: this.state.activeExtraSetSelectionGroupIds,
       activeSelectionGroupOrder: this.state.activeSelectionGroupOrder,
       activeSetOrderPrefix: this.state.activeSetOrderPrefix,
+      activeUnfilledHardFloorBlocks: this.state.activeUnfilledHardFloorBlocks,
       activeModifierRetainedSelectionGroupIds: this.state.activeModifierRetainedSelectionGroupIds,
       activeSingleDirectionExerciseIds: this.state.activeSingleDirectionExerciseIds,
     };
@@ -5718,6 +5749,7 @@ export class WorkoutSession {
           this.applyLongWorkoutAllocation(this.chooseLongWorkoutAllocation(locked));
           this.reconcileLineupWithScheduledPhases(locked);
           this.broadenRejectedSelectionSlots(locked);
+          this.resolveHardFloorAdjacency(locked);
           const resized = this.getActiveGroups();
           const currentSets = rounds => rounds.filter(round => getSelectionKey(round) === getSelectionKey(current))
             .map(({ order, ...round }) => round);
@@ -5905,6 +5937,7 @@ export class WorkoutSession {
     ];
     const selectionOrderBefore = [...this.state.activeSelectionGroupOrder];
     const setOrderPrefixBefore = this.state.activeSetOrderPrefix;
+    const unfilledHardFloorBlocksBefore = this.state.activeUnfilledHardFloorBlocks;
     const retainedSelectionGroupsBefore = [
       ...this.state.activeModifierRetainedSelectionGroupIds,
     ];
@@ -5937,8 +5970,10 @@ export class WorkoutSession {
       this.applyLongWorkoutAllocation(this.chooseLongWorkoutAllocation(
         lockedSelectionGroupIds,
       ));
+      this.resolveHardFloorAdjacency(lockedSelectionGroupIds);
 
       const replannedRounds = this.getActiveGroups();
+      currentSelectionGroupAvailable = this.getSelectionGroups().some(group => group.id === getSelectionKey(currentRound));
       const replannedCurrentPlacement = this.getSelectedSequencePlacements()
         .find((placement) => placement.coveredGroups.some((group) =>
           group.id === getSelectionKey(currentRound)));
@@ -6020,6 +6055,7 @@ export class WorkoutSession {
       this.state.activeExtraSetSelectionGroupIds = extraSetGroupsBefore;
       this.state.activeSelectionGroupOrder = selectionOrderBefore;
       this.state.activeSetOrderPrefix = setOrderPrefixBefore;
+      this.state.activeUnfilledHardFloorBlocks = unfilledHardFloorBlocksBefore;
       this.state.activeModifierRetainedSelectionGroupIds =
         retainedSelectionGroupsBefore;
       this.state.outcomes = outcomesBefore;
@@ -6140,6 +6176,7 @@ export class WorkoutSession {
       this.state.activeWorkoutModifiers,
       this.state.activeSetupOrderVersion,
       this.state.activeSetOrderPrefix,
+      this.state.activeUnfilledHardFloorBlocks,
     );
   }
 
@@ -6443,7 +6480,10 @@ export class WorkoutSession {
     );
     try {
       if (circuitPrefix) this.setCircuitEditOrder(circuitPrefix, currentSelectionKey);
-      return this.chooseLongWorkoutAllocation(startedSelectionGroupIds);
+      const allocation = this.chooseLongWorkoutAllocation(startedSelectionGroupIds, null, null,
+        { allowUnfilled: this.state.activeUnfilledHardFloorBlocks > 0 });
+      return this.findHardFloorConflict(allocation.setCountsBySelectionGroupId, startedSelectionGroupIds)
+        ? null : allocation;
     } catch {
       return null;
     } finally {
@@ -7080,6 +7120,7 @@ export class WorkoutSession {
       {
         currentExerciseIds,
         allowSavedSelectionException: preserveCurrentSelections,
+        reservedRepeatMinutes: resolveEmptySlots ? 0 : this.state.activeUnfilledHardFloorBlocks,
       },
     );
     let repairedLineup;
@@ -8584,6 +8625,149 @@ export class WorkoutSession {
     }
   }
 
+  findHardFloorConflict(setCounts, protectedIds) {
+    const modifiers = this.state.activeWorkoutModifiers;
+    if ((modifiers & WORKOUT_MODIFIERS.HardFloor) === 0) return null;
+
+    const placements = this.getSelectedSequencePlacements();
+    const handSelections = new Set(placements
+      .filter(placement => usesHandsOnFloor(placement.root, this.exercisesById))
+      .map(placement => placement.anchor.id));
+    if (handSelections.size < 2) return null;
+
+    let previous = null;
+    let setIndex = 0;
+    const currentSetIndex = Math.max(0, this.state.activeSetOrderPrefix.length - 1);
+    for (const { placement } of getScheduledSets(this.getScheduleOrderedPlacements(placements),
+      setCounts, this.exercisesById, modifiers, this.state.activeSetupOrderVersion, this.state.activeSetOrderPrefix)) {
+      if (setIndex++ >= currentSetIndex && previous && previous.anchor.id !== placement.anchor.id &&
+          (!protectedIds.has(previous.anchor.id) || !protectedIds.has(placement.anchor.id)) &&
+          handSelections.has(previous.anchor.id) && handSelections.has(placement.anchor.id)) {
+        return [placement, previous];
+      }
+      previous = placement;
+    }
+    return null;
+  }
+
+  resolveHardFloorAdjacency(protectedIds = new Set()) {
+    const modifiers = this.state.activeWorkoutModifiers;
+    if ((modifiers & WORKOUT_MODIFIERS.HardFloor) === 0) return;
+
+    while (true) {
+      const counts = new Map(Object.entries(this.state.activeSetCountsBySelectionGroupId));
+      const conflict = this.findHardFloorConflict(counts, protectedIds);
+      if (!conflict) return;
+
+      const placements = this.getSelectedSequencePlacements();
+      if (conflict.some(placement => counts.get(placement.anchor.id) > 1)) {
+        const limits = [
+          new Set(placements.filter(placement => usesHandsOnFloor(placement.root, this.exercisesById))
+            .map(placement => placement.anchor.id)),
+          ...conflict.map(placement => new Set([placement.anchor.id])),
+        ];
+        for (const singleSetSelectionIds of limits) {
+          const redistributed = this.chooseLongWorkoutAllocation(protectedIds, null, null,
+            { singleSetSelectionIds, allowUnfilled: true });
+          if (redistributed.unfilledBlocks <= this.state.activeUnfilledHardFloorBlocks &&
+              !this.findHardFloorConflict(redistributed.setCountsBySelectionGroupId, protectedIds)) {
+            this.applyLongWorkoutAllocation(redistributed);
+            return;
+          }
+        }
+      }
+
+      const removable = conflict.filter(placement => !protectedIds.has(placement.anchor.id))
+        .sort((a, b) => Number(this.isSequenceKept(a.anchor.id, a.root)) -
+          Number(this.isSequenceKept(b.anchor.id, b.root)));
+      if (removable.some(placement => this.tryReplaceHandSelection(placement, placements, protectedIds)))
+        continue;
+
+      // Drop the whole selection, then fill the most time we can with whole sets.
+      const [{ placement: dropped }] = removable.map(placement => ({
+        placement,
+        unfilledBlocks: this.chooseLongWorkoutAllocation(protectedIds,
+          placements.filter(other => other.anchor.id !== placement.anchor.id), null,
+          { allowUnfilled: true }).unfilledBlocks,
+      })).sort((a, b) => a.unfilledBlocks - b.unfilledBlocks);
+      const droppedGroups = new Set(dropped.coveredGroups.map(group => group.id));
+      this.state.activeDurationSelectionGroupIds = this.getSelectionGroups()
+        .filter(group => !droppedGroups.has(group.id)).map(group => group.id);
+      this.state.activeSimpleRoundSelectionGroupIds = this.state.activeSimpleRoundSelectionGroupIds
+        .filter(id => !droppedGroups.has(id));
+      this.state.activeSetOrderPrefix = this.state.activeSetOrderPrefix.filter(id => id !== dropped.anchor.id);
+      this.regroupHardFloorSelections(protectedIds);
+      this.applyLongWorkoutAllocation(this.chooseLongWorkoutAllocation(protectedIds, null, null,
+        { allowUnfilled: true }));
+    }
+  }
+
+  tryReplaceHandSelection(placement, placements, protectedIds) {
+    const excludedMovements = new Set([...this.getExcludedMovementIds(), ...this.getDifficultyDeclinedMovementIds(),
+      ...placements.map(other => getSessionMovementId(other.root))]);
+    const minutes = this.state.activeWorkoutMinutes;
+    const modifiers = this.state.activeWorkoutModifiers;
+    const freeBlocks = minutes - placements.filter(other => other.anchor.id !== placement.anchor.id)
+      .reduce((sum, other) => sum + other.root.sequenceBlocks.length * (protectedIds.has(other.anchor.id)
+        ? this.state.activeSetCountsBySelectionGroupId[other.anchor.id] : 1), 0);
+    const scheduledPhaseByGroupId = this.getScheduledPhaseByGroupId();
+    const phase = scheduledPhaseByGroupId.get(placement.anchor.id);
+    const candidatesByCost = new Map();
+    for (const root of this.exercises) {
+      const cost = root.sequenceBlocks.length;
+      if (!cost || cost > freeBlocks || excludedMovements.has(getSessionMovementId(root)) ||
+          usesHandsOnFloor(root, this.exercisesById) || this.getPhaseRefusalDepth(root, phase) > 0) continue;
+      if (!candidatesByCost.has(cost)) candidatesByCost.set(cost, new Set());
+      candidatesByCost.get(cost).add(root.id);
+    }
+    const currentCost = placement.root.sequenceBlocks.length;
+    const orderedCosts = [...candidatesByCost.keys()].sort((a, b) =>
+      Number(a !== currentCost) - Number(b !== currentCost) || a - b);
+    for (const cost of orderedCosts) {
+      const allowedExerciseIds = candidatesByCost.get(cost);
+      while (allowedExerciseIds.size > 0) {
+        let replacements;
+        try {
+          replacements = this.chooseBestDistinctLineup(placement.coveredGroups, modifiers, {
+            scheduledPhaseByGroupId,
+            reservedRepeatMinutes: minutes - cost,
+            allowedExerciseIds,
+            selectionGeometryOverride: [placement],
+            preserveGeometryBlockLengths: false,
+          });
+        } catch (error) {
+          if (!error.message.includes("No complete exercise lineup exists")) throw error;
+          break;
+        }
+        if (new Set(replacements.values()).size !== 1) break;
+
+        const previousOrder = this.state.activeSelectionGroupOrder;
+        this.applyDistinctLineup(placement.coveredGroups, replacements, false);
+        this.regroupHardFloorSelections(protectedIds);
+        const updated = this.getSelectedSequencePlacements();
+        const allocation = this.chooseLongWorkoutAllocation(protectedIds, updated, null, { allowUnfilled: true });
+        const fillsTime = allocation.unfilledBlocks <= this.state.activeUnfilledHardFloorBlocks;
+        const replacementId = replacements.get(placement.anchor.id);
+        if (fillsTime && this.getPhaseRefusalDepth(this.exercisesById.get(replacementId),
+            this.getAddedSelectionPhase(updated, allocation, placement.anchor.id)) === 0) {
+          this.applyLongWorkoutAllocation(allocation);
+          return true;
+        }
+
+        this.state.activeSelectionGroupOrder = previousOrder;
+        for (const group of placement.coveredGroups)
+          this.state.selectedExerciseIds[this.getSelectionStorageKey(group.id, modifiers)] = placement.root.id;
+        if (!fillsTime) break;
+        allowedExerciseIds.delete(replacementId);
+      }
+    }
+    return false;
+  }
+
+  regroupHardFloorSelections(protectedIds) {
+    this.setEditedSelectionOrder(this.state.activeSelectionGroupOrder.filter(id => protectedIds.has(id)));
+  }
+
   isLongWorkoutAllocationValid() {
     if (Object.keys(this.state.activeDirectionPartnerExerciseIds).length !== 0 ||
         this.state.activeFullSideRoundIds.length !== 0) {
@@ -8621,7 +8805,7 @@ export class WorkoutSession {
       // This is an active-workout snapshot. Re-ranking it after a Keep or
       // downvote would move already scheduled blocks and orphan their results.
       // New phase feedback is applied when the next allocation is created.
-      return rounds.length === this.state.activeWorkoutMinutes;
+      return rounds.length === this.state.activeWorkoutMinutes - this.state.activeUnfilledHardFloorBlocks;
     } catch {
       return false;
     }
@@ -8639,6 +8823,7 @@ export class WorkoutSession {
     lockedSelectionGroupIds = new Set(),
     selectedPlacements = null,
     difficultyDeclinedMovements = null,
+    { singleSetSelectionIds = null, allowUnfilled = false } = {},
   ) {
     const rankedPlacements = [...(selectedPlacements ??
       this.getSelectedSequencePlacements())]
@@ -8682,7 +8867,7 @@ export class WorkoutSession {
     }
 
     const repeatablePlacements = rankedPlacements.filter(({ anchor }) =>
-      !lockedSelectionGroupIds.has(anchor.id));
+      !lockedSelectionGroupIds.has(anchor.id) && !singleSetSelectionIds?.has(anchor.id));
     const repeatableMetadata = repeatablePlacements.map((placement) => ({
       placement,
       groupId: placement.anchor.id,
@@ -8700,6 +8885,8 @@ export class WorkoutSession {
       fillable[value] = repeatableCosts.some((cost) =>
         cost <= value && fillable[value - cost]);
     }
+    const unfilledBlocks = allowUnfilled ? remainingMinutes - fillable.lastIndexOf(true) : 0;
+    remainingMinutes -= unfilledBlocks;
     const hasPhaseScoreAdjustments = Object.values(
       this.state.exerciseScoreAdjustmentsByPhase,
     ).some((adjustments) => Object.keys(adjustments).length > 0);
@@ -8816,6 +9003,7 @@ export class WorkoutSession {
         .filter(([, setCount]) => setCount > 1)
         .map(([groupId]) => groupId),
       setCountsBySelectionGroupId,
+      unfilledBlocks,
     };
   }
   rebalanceNewExercisesByMuscleBalance(
@@ -9349,7 +9537,8 @@ export class WorkoutSession {
   }
 
   setActiveLongWorkoutAllocation() {
-    this.applyLongWorkoutAllocation(this.chooseLongWorkoutAllocation());
+    this.applyLongWorkoutAllocation(this.chooseLongWorkoutAllocation(undefined, null, null,
+      { allowUnfilled: this.state.activeUnfilledHardFloorBlocks > 0 }));
   }
 
   reconcileLineupWithScheduledPhases(lockedSelectionGroupIds = null) {
@@ -9447,6 +9636,7 @@ export class WorkoutSession {
     this.state.activeSetCountsBySelectionGroupId = Object.fromEntries(
       allocation.setCountsBySelectionGroupId,
     );
+    this.state.activeUnfilledHardFloorBlocks = allocation.unfilledBlocks;
   }
 
   getEffectiveSetCounts() {
@@ -10396,6 +10586,9 @@ export class WorkoutSession {
       throw new RangeError("An active workout cannot be finalized as in progress.");
     }
 
+    if (this.state.activeUnfilledHardFloorBlocks > 0 &&
+        this.state.activeWorkoutMinutes > this.state.activeUnfilledHardFloorBlocks)
+      session.workoutMinutes = this.state.activeWorkoutMinutes - this.state.activeUnfilledHardFloorBlocks;
     const endedAt = endedAtUnixMilliseconds ?? this.getCurrentUnixTimeMilliseconds();
     session.endedAtUnixMilliseconds = Math.max(
       session.startedAtUnixMilliseconds,
@@ -10435,6 +10628,7 @@ export class WorkoutSession {
     this.state.activeCatalogRevision = 0;
     this.state.activeCoverageAccountingVersion = 0;
     this.state.activeSetupOrderVersion = 0;
+    this.state.activeUnfilledHardFloorBlocks = 0;
     this.state.activeSingleDirectionExerciseIds = [];
     this.state.activeDurationSelectionGroupIds = null;
     this.state.activeSimpleRoundSelectionGroupIds = [];

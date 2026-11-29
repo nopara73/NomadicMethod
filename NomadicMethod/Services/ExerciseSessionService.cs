@@ -517,6 +517,7 @@ public sealed partial class ExerciseSessionService
         SetActiveLongWorkoutAllocation(state);
         ReconcileLineupWithScheduledPhases(state);
         FillRemainingTimeWithDistinctSelections(state);
+        ResolveHardFloorAdjacency(state);
     }
 
     public void ActivatePreparedWorkout(WorkoutState state)
@@ -551,6 +552,7 @@ public sealed partial class ExerciseSessionService
             ReconcileLineupWithScheduledPhases(state);
             FillRemainingTimeWithDistinctSelections(state);
         }
+        ResolveHardFloorAdjacency(state);
         int[] keptExerciseIdsAtStart = state.LastKeptExerciseIds
             .Order()
             .ToArray();
@@ -744,6 +746,7 @@ public sealed partial class ExerciseSessionService
         var extraSetGroupsBefore = new HashSet<string>(
             state.ActiveExtraSetSelectionGroupIds,
             StringComparer.Ordinal);
+        int unfilledHardFloorBlocksBefore = state.ActiveUnfilledHardFloorBlocks;
         var selectionOrderBefore = state.ActiveSelectionGroupOrder.ToList();
         var setOrderPrefixBefore = state.ActiveSetOrderPrefix;
         var retainedSelectionGroupsBefore = new HashSet<string>(
@@ -792,8 +795,11 @@ public sealed partial class ExerciseSessionService
                 ChooseLongWorkoutAllocation(
                     state,
                     lockedSelectionGroupIds));
+            ResolveHardFloorAdjacency(state, lockedSelectionGroupIds);
 
             WorkoutGroup[] replannedRounds = GetActiveGroups(state).ToArray();
+            currentSelectionGroupAvailable = GetSelectionGroups(state).Any(group =>
+                group.Id == currentRound.SelectionKey);
             SelectedSequencePlacement? replannedCurrentPlacement =
                 GetSelectedSequencePlacements(state).SingleOrDefault(placement =>
                     placement.CoveredGroups.Any(group =>
@@ -885,6 +891,7 @@ public sealed partial class ExerciseSessionService
             state.ActiveSimpleRoundSelectionGroupIds = simpleGroupsBefore;
             state.ActiveSetCountsBySelectionGroupId = setCountsBefore;
             state.ActiveExtraSetSelectionGroupIds = extraSetGroupsBefore;
+            state.ActiveUnfilledHardFloorBlocks = unfilledHardFloorBlocksBefore;
             state.ActiveSelectionGroupOrder = selectionOrderBefore;
             state.ActiveSetOrderPrefix = setOrderPrefixBefore;
             state.ActiveModifierRetainedSelectionGroupIds =
@@ -1853,8 +1860,9 @@ public sealed partial class ExerciseSessionService
             if (circuitPrefix is not null) SetCircuitEditOrder(state, circuitPrefix, currentSelectionKey);
             allocation = ChooseLongWorkoutAllocation(
                 state,
-                startedSelectionGroupIds);
-            return true;
+                startedSelectionGroupIds, allowUnfilled: state.ActiveUnfilledHardFloorBlocks > 0);
+            return FindHardFloorConflict(state, allocation.SetCountsBySelectionGroupId,
+                startedSelectionGroupIds) is null;
         }
         catch (InvalidOperationException)
         {
@@ -2479,7 +2487,8 @@ public sealed partial class ExerciseSessionService
                 StringComparer.Ordinal);
         IReadOnlyDictionary<string, int> Plan(WorkoutGroup[] groups) => ChooseBestDistinctLineup(
             state, groups, state.ActiveWorkoutModifiers, currentExerciseIds: currentExerciseIds,
-            allowSavedSelectionException: preserveCurrentSelections);
+            allowSavedSelectionException: preserveCurrentSelections,
+            reservedRepeatMinutes: resolveEmptySlots ? 0 : state.ActiveUnfilledHardFloorBlocks);
         IReadOnlyDictionary<string, int> repairedLineup = resolveEmptySlots
             ? ResolveEligibleLineup(state, selectionGroups, state.ActiveWorkoutModifiers,
                 new HashSet<string>(StringComparer.Ordinal), 0, Plan, out selectionGroups)
@@ -3641,6 +3650,10 @@ public sealed partial class ExerciseSessionService
         state.NextWorkoutExcludedExerciseIds ??= [];
         state.ActiveExtraSetSelectionGroupIds ??= [];
         state.ActiveSetCountsBySelectionGroupId ??= [];
+        if (state.ActiveUnfilledHardFloorBlocks < 0 ||
+            state.ActiveUnfilledHardFloorBlocks >= state.ActiveWorkoutMinutes ||
+            !state.ActiveWorkoutModifiers.HasFlag(WorkoutModifiers.HardFloor))
+            state.ActiveUnfilledHardFloorBlocks = 0;
         state.ActiveSelectionGroupOrder ??= [];
         state.ActiveSetOrderPrefix ??= [];
         state.ActiveSetOrderPrefix.RemoveAll(id => string.IsNullOrEmpty(id) || !KnownWorkoutGroups.ContainsKey(id));
@@ -4075,6 +4088,8 @@ public sealed partial class ExerciseSessionService
             throw new ArgumentOutOfRangeException(nameof(status));
         }
 
+        if (state.ActiveUnfilledHardFloorBlocks > 0 && state.ActiveWorkoutMinutes > state.ActiveUnfilledHardFloorBlocks)
+            session.WorkoutMinutes = state.ActiveWorkoutMinutes - state.ActiveUnfilledHardFloorBlocks;
         long endedAt = endedAtUnixMilliseconds ?? GetCurrentUnixTimeMilliseconds();
         session.EndedAtUnixMilliseconds = Math.Max(
             session.StartedAtUnixMilliseconds,
@@ -4141,7 +4156,7 @@ public sealed partial class ExerciseSessionService
             // scheduled blocks and orphan their outcomes. Structural validity
             // is enough; new phase feedback applies when the next allocation
             // is created.
-            return rounds.Count == state.ActiveWorkoutMinutes;
+            return rounds.Count == state.ActiveWorkoutMinutes - state.ActiveUnfilledHardFloorBlocks;
         }
         catch (InvalidOperationException)
         {
@@ -5340,6 +5355,7 @@ public sealed partial class ExerciseSessionService
         state.ActiveCatalogRevision = 0;
         state.ActiveCoverageAccountingVersion = 0;
         state.ActiveSetupOrderVersion = 0;
+        state.ActiveUnfilledHardFloorBlocks = 0;
         state.ActiveSingleDirectionExerciseIds.Clear();
         state.ActiveDurationSelectionGroupIds = null;
         state.ActiveSimpleRoundSelectionGroupIds.Clear();
@@ -5674,7 +5690,9 @@ public sealed partial class ExerciseSessionService
         WorkoutState state,
         IReadOnlySet<string>? lockedSelectionGroupIds = null,
         IReadOnlyList<SelectedSequencePlacement>? selectedPlacements = null,
-        IReadOnlySet<int>? difficultyDeclinedMovements = null)
+        IReadOnlySet<int>? difficultyDeclinedMovements = null,
+        IReadOnlySet<string>? singleSetSelectionIds = null,
+        bool allowUnfilled = false)
     {
         _planningCancellationToken.ThrowIfCancellationRequested();
         lockedSelectionGroupIds ??= new HashSet<string>(StringComparer.Ordinal);
@@ -5724,7 +5742,7 @@ public sealed partial class ExerciseSessionService
 
         SelectedSequencePlacement[] repeatablePlacements = rankedPlacements
             .Where(placement => !lockedSelectionGroupIds.Contains(
-                placement.Anchor.Id))
+                placement.Anchor.Id) && singleSetSelectionIds?.Contains(placement.Anchor.Id) != true)
             .ToArray();
         int[] repeatableCosts = repeatablePlacements
             .Select(placement => blockCostByGroup[placement.Anchor.Id])
@@ -5740,6 +5758,8 @@ public sealed partial class ExerciseSessionService
             fillable[value] = repeatableCosts.Any(cost =>
                 cost <= value && fillable[value - cost]);
         }
+        int unfilledBlocks = allowUnfilled ? remainingMinutes - Array.LastIndexOf(fillable, true) : 0;
+        remainingMinutes -= unfilledBlocks;
         int[]? lightBlocksByBudget = null;
         if (state.ActiveCoverageAccountingVersion > 0 && state.ActiveWorkoutModifiers.HasFlag(WorkoutModifiers.Light))
         {
@@ -5868,7 +5888,7 @@ public sealed partial class ExerciseSessionService
             .Where(entry => entry.Value > 1)
             .Select(entry => entry.Key)
             .ToHashSet(StringComparer.Ordinal);
-        return new LongWorkoutAllocation(extraSetGroups, setCounts);
+        return new LongWorkoutAllocation(extraSetGroups, setCounts, unfilledBlocks);
     }
 
     private (IReadOnlyDictionary<CanonicalMuscleGroup, int> Canonical, int[][] Regional) GetSequenceMuscleLoad(Exercise root)
@@ -6586,7 +6606,8 @@ public sealed partial class ExerciseSessionService
     }
 
     private void SetActiveLongWorkoutAllocation(WorkoutState state) =>
-        ApplyLongWorkoutAllocation(state, ChooseLongWorkoutAllocation(state));
+        ApplyLongWorkoutAllocation(state, ChooseLongWorkoutAllocation(state,
+            allowUnfilled: state.ActiveUnfilledHardFloorBlocks > 0));
 
     private void ReconcileLineupWithScheduledPhases(
         WorkoutState state, IReadOnlySet<string>? lockedSelectionGroupIds = null)
@@ -6715,6 +6736,7 @@ public sealed partial class ExerciseSessionService
         state.ActiveSetCountsBySelectionGroupId = new Dictionary<string, int>(
             allocation.SetCountsBySelectionGroupId,
             StringComparer.Ordinal);
+        state.ActiveUnfilledHardFloorBlocks = allocation.UnfilledBlocks;
         state.ActiveDirectionPartnerExerciseIds.Clear();
         state.ActiveFullSideRoundIds.Clear();
     }
@@ -6860,7 +6882,9 @@ public sealed partial class ExerciseSessionService
             }
         }
 
-        if (rounds.Count != state.ActiveWorkoutMinutes)
+        if (rounds.Count != state.ActiveWorkoutMinutes - state.ActiveUnfilledHardFloorBlocks ||
+            (state.ActiveUnfilledHardFloorBlocks != 0 &&
+                (!state.ActiveWorkoutModifiers.HasFlag(WorkoutModifiers.HardFloor) || rounds.Count == 0)))
         {
             throw new InvalidOperationException(
                 $"The {state.ActiveWorkoutMinutes}-minute workout scheduled " +
@@ -6872,7 +6896,8 @@ public sealed partial class ExerciseSessionService
 
     private sealed record LongWorkoutAllocation(
         HashSet<string> ExtraSetSelectionGroupIds,
-        Dictionary<string, int> SetCountsBySelectionGroupId);
+        Dictionary<string, int> SetCountsBySelectionGroupId,
+        int UnfilledBlocks);
 
     private sealed record SelectedSequencePlacement(
         Exercise Root,

@@ -258,6 +258,103 @@ public sealed class WorkoutSetupOrderTests
         Assert.Equal(blocks, JsonSerializer.Serialize(state.ActiveWorkoutSession!.Blocks));
     }
 
+    public static IEnumerable<object[]> HardFloorCases() => JsonDocument.Parse(File.ReadAllText(
+        Path.Combine(AppContext.BaseDirectory, "Assets", "hard-floor-schedule.json")))
+        .RootElement.EnumerateArray().Select(item => new object[] { item.GetRawText() });
+
+    [Theory]
+    [MemberData(nameof(HardFloorCases))]
+    public void HardFloorSchedulesPreserveFloorGroupingAndWholeSets(string json)
+    {
+        HardFloorCase fixture = JsonSerializer.Deserialize<HardFloorCase>(json, Options)!;
+        var (service, state) = HardFloorWorkout(fixture);
+        WorkoutGroup[] rounds = service.GetActiveGroups(state).ToArray();
+        int[] ids = rounds.Select(round => service.GetSelectedExercise(state, round).Id).ToArray();
+        if (fixture.Expected is { } expected)
+            Assert.Equal(expected, ids);
+        else
+        {
+            Assert.Equal(fixture.ExpectedSelections, ids.Distinct().Order());
+            Assert.Equal(fixture.ExpectedBlockCount, ids.Length);
+        }
+        foreach (var set in rounds.GroupBy(round => (round.SelectionKey, round.SetNumber)))
+        {
+            Assert.Equal(Enumerable.Range(0, set.First().SequenceBlockCount), set.Select(round => round.SequenceBlockIndex));
+            Assert.Equal(Enumerable.Range(set.First().Order, set.First().SequenceBlockCount), set.Select(round => round.Order));
+        }
+
+        state = Reload(state);
+        service.RestoreAfterReopen(state);
+        Assert.Equal(rounds, service.GetActiveGroups(state));
+        if (rounds.Length < fixture.Minutes)
+        {
+            while (!state.WorkoutCompleted) CompleteBlock(service, state);
+            Assert.Equal(rounds.Length, state.WorkoutHistory.Last().WorkoutMinutes);
+        }
+    }
+
+    [Fact]
+    public void EnablingHardFloorPreservesPerformedWorkAndRemovesTheConflict()
+    {
+        HardFloorCase fixture = HardFloorCases().Select(entry =>
+            JsonSerializer.Deserialize<HardFloorCase>((string)entry[0], Options)!).Single(entry => !entry.HardFloor);
+        var (service, state) = HardFloorWorkout(fixture);
+        CompleteBlock(service, state);
+        CompleteBlock(service, state);
+        WorkoutGroup[] performed = service.GetActiveGroups(state).Take(2).ToArray();
+        string blocks = JsonSerializer.Serialize(state.ActiveWorkoutSession!.Blocks);
+
+        service.ReconfigureActiveWorkout(state, state.ActiveWorkoutModifiers | WorkoutModifiers.HardFloor,
+            service.GetNextGroup(state)!.Id);
+
+        WorkoutGroup[] replanned = service.GetActiveGroups(state).ToArray();
+        Assert.Equal(performed, replanned.Take(2));
+        Assert.Equal(blocks, JsonSerializer.Serialize(state.ActiveWorkoutSession!.Blocks));
+        Assert.Single(replanned.Skip(2).Select(round => service.GetSelectedExercise(state, round).Id).Distinct());
+    }
+
+    [Fact]
+    public void ShuffleCannotIntroduceConsecutiveHandsOnFloorSelections()
+    {
+        HardFloorCase fixture = HardFloorCases().Select(entry =>
+            JsonSerializer.Deserialize<HardFloorCase>((string)entry[0], Options)!)
+            .Single(entry => entry.ExpectedSelections?.Contains(2105) == true);
+        var (service, state) = HardFloorWorkout(fixture);
+        WorkoutGroup current = service.GetNextGroup(state)!;
+        while (service.GetSelectedExercise(state, current).Id != 2105)
+        {
+            CompleteBlock(service, state);
+            current = Assert.IsType<WorkoutGroup>(service.GetNextGroup(state));
+        }
+        Assert.False(service.CanShuffleNextExercise(state, current));
+    }
+
+    private static (ExerciseSessionService Service, WorkoutState State) HardFloorWorkout(HardFloorCase fixture)
+    {
+        var service = new ExerciseSessionService(fixture.Exercises.Select(MakeExercise).ToArray(), new Random(12));
+        WorkoutModifiers modifiers = Profile | (fixture.HardFloor ? WorkoutModifiers.HardFloor : WorkoutModifiers.None);
+        var state = new WorkoutState
+        {
+            ActiveWorkoutMinutes = fixture.Minutes,
+            ActiveWorkoutModifiers = modifiers,
+            CatalogRevision = CatalogMigrationRules.CurrentCatalogRevision,
+            ActiveCatalogRevision = CatalogMigrationRules.CurrentCatalogRevision,
+            ActiveCoverageAccountingVersion = 2,
+            ActiveSetupOrderVersion = WorkoutSchedulePolicy.CircuitOrderVersion,
+            ActiveDurationSelectionGroupIds = [],
+        };
+        foreach (ExerciseSpec spec in fixture.Exercises.Where(spec => !spec.AvailableOnly))
+        {
+            string groupId = MassGroupingTaxonomy.GetGroup(30, spec.Primary).Id;
+            state.ActiveDurationSelectionGroupIds.Add(groupId);
+            state.SelectedExerciseIds[$"p{(int)modifiers}|{groupId}"] = spec.Id;
+            state.ActiveSetCountsBySelectionGroupId[groupId] = spec.SetCount;
+            if (spec.SetCount > 1) state.ActiveExtraSetSelectionGroupIds.Add(groupId);
+        }
+        service.ActivatePreparedWorkout(state);
+        return (service, state);
+    }
+
     private static (ExerciseSessionService Service, WorkoutState State, CircuitCase Fixture)
         CircuitWorkout(int setupOrderVersion)
     {
@@ -300,6 +397,8 @@ public sealed class WorkoutSetupOrderTests
     }
 
     private sealed record CircuitCase(int Minutes, ExerciseSpec[] Exercises, string[] Expected);
+    private sealed record HardFloorCase(int Minutes, bool HardFloor, ExerciseSpec[] Exercises,
+        int[]? Expected, int[]? ExpectedSelections, int ExpectedBlockCount);
 
     private static Exercise[] Catalog() => JsonSerializer.Deserialize<Exercise[]>(File.ReadAllText(
         Path.Combine(AppContext.BaseDirectory, "Assets", "exercises.json")), Options)!;
@@ -325,7 +424,8 @@ public sealed class WorkoutSetupOrderTests
         MirrorRelationship = spec.Mirror ? ExerciseMirrorRelationship.BenefitsGreatly : ExerciseMirrorRelationship.Agnostic,
         MinimumMirrorCoverage = spec.Mirror ? ExerciseMirrorCoverage.FullBody : ExerciseMirrorCoverage.None,
         OnlyFeetTouchGround = !spec.Floor,
-        FloorContactPoints = spec.Floor ? ExerciseFloorContact.Feet | ExerciseFloorContact.Hands : ExerciseFloorContact.Feet,
+        FloorContactPoints = ExerciseFloorContact.Feet | (spec.HandsFreeFloor ? ExerciseFloorContact.Hips :
+            spec.Floor ? ExerciseFloorContact.Hands : ExerciseFloorContact.Unreviewed),
         HardFloorCompatibility = spec.Soft ? ExerciseHardFloorCompatibility.Incompatible : ExerciseHardFloorCompatibility.Compatible,
         LocomotionSpace = spec.Locomotion, ShoeAgnostic = true,
         MaxSpaceMeters = spec.Locomotion == LocomotionSpace.Field ? 12 : spec.Locomotion == LocomotionSpace.Room ? 6 : 2,
@@ -353,6 +453,8 @@ public sealed class WorkoutSetupOrderTests
         public bool Elevation { get; set; }
         public bool JumpPlatform { get; set; }
         public bool Floor { get; set; }
+        public bool HandsFreeFloor { get; set; }
+        public bool AvailableOnly { get; set; }
         public bool Soft { get; set; }
         public LocomotionSpace Locomotion { get; set; }
         public int[]? Blocks { get; set; }
