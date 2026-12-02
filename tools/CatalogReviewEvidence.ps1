@@ -18,7 +18,8 @@ function Get-CatalogMetadataHash {
 
 function Get-HistoricalReactionReviewText {
     param([string]$Text, [int]$ExerciseId)
-    $path = Join-Path $PSScriptRoot '../docs/catalog-audit/reaction-protocols-through106.json'
+    $reviewRevision = if ($ExerciseId -in 1741..1744) { 110 } else { 106 }
+    $path = Join-Path $PSScriptRoot "../docs/catalog-audit/reaction-protocols-through$reviewRevision.json"
     $frozenText = [IO.File]::ReadAllText($path).Replace("`r`n", "`n")
     $frozen = $frozenText | ConvertFrom-Json
     if ($ExerciseId -notin $frozen.plans.exerciseId) { return $Text }
@@ -59,9 +60,11 @@ function Get-CatalogAssetHashes {
         $families = @($drills.families | Where-Object { $_.id -ceq $plans[0].familyId })
         $count = switch ([string]$plans[0].protocol) {
             'Initiation' { 1 }; 'StopOnly' { 1 }; 'TwoChoice' { 2 }; 'FourChoice' { 4 }; 'ContextChoice' { 4 }
+            'DirectionalContext' { 2 }
             default { throw "Invalid reaction protocol for exercise $id." }
         }
-        if ($families.Count -ne 1 -or @($families[0].actions).Count -ne 4) {
+        $familySize = if ($plans[0].protocol -ceq 'DirectionalContext') { 2 } else { 4 }
+        if ($families.Count -ne 1 -or @($families[0].actions).Count -ne $familySize) {
             throw "Missing exact response family for exercise $id."
         }
         $paths += $definition

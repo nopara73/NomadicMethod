@@ -63,8 +63,8 @@ public sealed class HardFloorLocomotionReviewTests
             Assert.True(WorkoutModifierPolicy.IsCompatible(byId[id], Profile & ~WorkoutModifiers.HardFloor));
         }
         var previous = WorkoutCatalogPolicy.ForWorkout(catalog, 109).ToDictionary(exercise => exercise.Id);
-        Assert.Equal(RestoredIds, catalog.Where(exercise =>
-                previous[exercise.Id].HardFloorCompatibility != exercise.HardFloorCompatibility)
+        Assert.Equal(RestoredIds, previous.Values.Where(exercise =>
+                byId[exercise.Id].HardFloorCompatibility != exercise.HardFloorCompatibility)
             .Select(exercise => exercise.Id).Order());
         foreach (int id in RestoredIds)
         {

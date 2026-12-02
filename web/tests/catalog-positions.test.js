@@ -29,7 +29,7 @@ test("the pose review changes only execution geometry and retains the historical
 });
 
 test("all catalog poses and runtime media have current independent reviews", async () => {
-  assert.deepEqual(await checkFixedPositionReviews(), { exercises: 934, oppositeBlocks: 408, reactionClips: 36 });
+  assert.deepEqual(await checkFixedPositionReviews(), { exercises: 941, oppositeBlocks: 408, reactionClips: 43 });
 });
 
 test("the pose gate rejects alternating motion with a missing opposite linked/direction position", () => {

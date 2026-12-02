@@ -31,7 +31,8 @@ public static class CatalogMigrationRules
     // Revision 109 restricts traction-dependent walking and balance on Hard Floor.
     // Revision 110 restores Hard Floor eligibility for the owner-reviewed
     // fixed-thumb drills and Deep-Squat Walk.
-    public const int CurrentCatalogRevision = 110;
+    // Revision 111 replaces mixed reaction menus for new workouts.
+    public const int CurrentCatalogRevision = 111;
     private const int HardFloorSlipperinessCatalogRevision = 53;
     private const int ReusedShyAuditCatalogRevision = 70;
     private const int LastCumulativeWorkoutStateRevision = 3;

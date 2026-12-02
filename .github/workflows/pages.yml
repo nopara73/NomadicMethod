@@ -32,6 +32,7 @@ on:
       - "tools/ExactExerciseMediaCopies.psd1"
       - "docs/catalog-audit/evidence/2026-10-31-context-response/**"
       - "docs/catalog-audit/reaction-protocols-through106.json"
+      - "docs/catalog-audit/reaction-protocols-through110.json"
       - "docs/catalog-audit/context-response-review-2026-10-31.json"
       - "tools/Test-ContextResponseAdmissions.ps1"
       - "tools/Test-PreciseSkillAdmissions.ps1"
@@ -165,6 +166,7 @@ jobs:
             /tools/ExactExerciseMediaCopies.psd1
             /docs/catalog-audit/evidence/2026-10-31-context-response/**
             /docs/catalog-audit/reaction-protocols-through106.json
+            /docs/catalog-audit/reaction-protocols-through110.json
             /docs/catalog-audit/context-response-review-2026-10-31.json
             /tools/Test-ContextResponseAdmissions.ps1
             /tools/Test-PreciseSkillAdmissions.ps1

@@ -76,7 +76,7 @@ public sealed partial class ExerciseSessionService
     {
         ArgumentNullException.ThrowIfNull(exercises);
         _catalogExercises = exercises;
-        SetExercises(exercises);
+        SetExercises(WorkoutCatalogPolicy.ForWorkout(exercises, 0));
         _random = random ?? Random.Shared;
         _utcNowProvider = utcNowProvider ?? (() => DateTimeOffset.UtcNow);
         _localTimeZone = localTimeZone ?? TimeZoneInfo.Local;
@@ -459,6 +459,7 @@ public sealed partial class ExerciseSessionService
 
         int loadedStateVersion = state.Version;
         NormalizeCollections(state);
+        var savedSelectionKeys = state.SelectedExerciseIds.Keys.ToHashSet(StringComparer.Ordinal);
         NormalizeWorkoutHistory(state);
         NormalizeSlotPreferences(state);
         long workoutStartedAtUnixMilliseconds =
@@ -518,6 +519,9 @@ public sealed partial class ExerciseSessionService
         ReconcileLineupWithScheduledPhases(state);
         FillRemainingTimeWithDistinctSelections(state);
         ResolveHardFloorAdjacency(state);
+        // Planning can broaden a slot after assigning a candidate to it.
+        // Clean up provisional choices while preserving saved selections.
+        NormalizeSavedLineups(state, savedSelectionKeys);
     }
 
     public void ActivatePreparedWorkout(WorkoutState state)
@@ -4257,14 +4261,12 @@ public sealed partial class ExerciseSessionService
         string selectionGroupId,
         int rootId)
     {
-        if (!_exercisesById.TryGetValue(rootId, out Exercise? exercise) ||
-            GetSequenceRoot(exercise).Id != rootId ||
-            !KnownWorkoutGroups.TryGetValue(
-                selectionGroupId,
-                out WorkoutGroup? preferenceSlot))
-        {
+        if (!KnownWorkoutGroups.TryGetValue(selectionGroupId, out WorkoutGroup? preferenceSlot))
             return false;
-        }
+        if (!_exercisesById.TryGetValue(rootId, out Exercise? exercise))
+            return IsLegacyReactionPreferenceRoot(rootId);
+        if (GetSequenceRoot(exercise).Id != rootId)
+            return false;
 
         IReadOnlyList<WorkoutGroup> resolutionGroups =
             GetResolutionGroupsForGroup(preferenceSlot);
@@ -4276,8 +4278,13 @@ public sealed partial class ExerciseSessionService
     }
 
     private bool IsValidPreferenceRoot(int rootId) =>
-        _exercisesById.TryGetValue(rootId, out Exercise? exercise) &&
-        GetSequenceRoot(exercise).Id == rootId;
+        _exercisesById.TryGetValue(rootId, out Exercise? exercise)
+            ? GetSequenceRoot(exercise).Id == rootId
+            : IsLegacyReactionPreferenceRoot(rootId);
+
+    private bool IsLegacyReactionPreferenceRoot(int rootId) =>
+        WorkoutCatalogPolicy.LegacyReactionChoiceExerciseIds.Contains(rootId) &&
+        _catalogExercises.Any(exercise => exercise.Id == rootId);
 
     private void RemovePartialSequenceIds(HashSet<int> exerciseIds)
     {
@@ -4754,11 +4761,13 @@ public sealed partial class ExerciseSessionService
         }
     }
 
-    private void NormalizeSavedLineups(WorkoutState state)
+    private void NormalizeSavedLineups(WorkoutState state, IReadOnlySet<string>? savedSelectionKeys = null)
     {
         foreach (string selectionStorageKey in
                  state.SelectedExerciseIds.Keys.ToArray())
         {
+            if (savedSelectionKeys?.Contains(selectionStorageKey) == true)
+                continue;
             if (!TryParseSelectionStorageKey(
                     selectionStorageKey,
                     out string groupId,

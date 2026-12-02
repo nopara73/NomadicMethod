@@ -8,6 +8,7 @@
     # exercises remain available when the user selects a stable soft surface.
     Compatible = @(
         1741, 1742, 1743, 1744,
+        1745, 1746, 1747, 1748, 1749, 1750, 1751,
         # Exact locomotion review, 31 October 2026; controlled steps and load transfers.
         999, 1063, 1076, 1131, 1212, 1263, 1265, 1271, 1432,
         1069,

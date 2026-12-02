@@ -9,21 +9,24 @@ export const REACTION_STOP_DELAY_MIN_MS = 200;
 export const REACTION_STOP_DELAY_MAX_MS = 800;
 export const REACTION_STOP_PROBABILITY = 0.25;
 
+export const isDirectionalReaction = plan => plan.protocol === 'DirectionalContext';
+
 export function resolveReactionDrills(document, catalog) {
   if (document?.version !== 1 || !Array.isArray(document.families) ||
       !Array.isArray(document.plans)) throw new Error("Invalid reaction drill asset.");
   const result = new Map();
   const families = new Map(document.families.map(family => [family.id, family]));
   if (families.size !== document.families.length || document.families.some(family =>
-    typeof family.id !== 'string' || !family.id || !Array.isArray(family.actions) || family.actions.length !== 4)) {
+    typeof family.id !== 'string' || !family.id || !Array.isArray(family.actions) || ![2, 4].includes(family.actions.length))) {
     throw new Error("Invalid reaction families.");
   }
   for (const plan of document.plans) {
     const family = families.get(plan.familyId);
     const exercise = catalog.find(item => item.id === plan.exerciseId);
-    const count = { Initiation: 1, StopOnly: 1, TwoChoice: 2, FourChoice: 4, ContextChoice: 4 }[plan.protocol];
+    const directional = isDirectionalReaction(plan);
+    const count = { Initiation: 1, StopOnly: 1, TwoChoice: 2, FourChoice: 4, ContextChoice: 4, DirectionalContext: 2 }[plan.protocol];
     if (!Number.isInteger(plan.exerciseId) || result.has(plan.exerciseId) || !count ||
-        !family || !exercise || exercise.practice !== 'Reaction training' ||
+        family?.actions.length !== (directional ? 2 : 4) || !exercise || exercise.practice !== 'Reaction training' ||
         !(exercise.reactionCueLevel > 0)) throw new Error("Invalid reaction plan.");
     const actions = family.actions.slice(0, count).map(action => {
       const source = catalog.find(item => item.id === action.sourceId);
@@ -35,6 +38,15 @@ export function resolveReactionDrills(document, catalog) {
       }
       return Object.freeze({ ...action });
     });
+    if (directional) {
+      const [left, right] = actions;
+      const source = catalog.find(item => item.id === left.sourceId);
+      if (right.sourceId !== source.id || left.video !== right.video || left.preview !== right.preview ||
+          left.durationSeconds !== right.durationSeconds || left.mirror === right.mirror ||
+          exercise.sessionMovementId !== (source.sessionMovementId > 0 ? source.sessionMovementId : source.id)) {
+        throw new Error('A directional reaction needs both sides of one movement.');
+      }
+    }
     const claims = [exercise.primaryCanonicalGroup, ...exercise.secondaryCanonicalGroups];
     if (actions.some(action => {
       const source = catalog.find(item => item.id === action.sourceId);
@@ -61,6 +73,8 @@ export class ReactionDrill {
     this.random = random;
     this.phase = "Idle";
     this.reverse = false;
+    this.followOutside = false;
+    this.outsideDirection = 0;
     this.number = 0;
     this.actionIndex = -1;
     this.deadline = 0;
@@ -70,6 +84,7 @@ export class ReactionDrill {
     this.number = 0;
     this.actionIndex = -1;
     this.reverse = this.plan.protocol === "ContextChoice" && unit(this.random) >= 0.5;
+    this.followOutside = isDirectionalReaction(this.plan) && unit(this.random) >= 0.5;
     const wait = REACTION_WAIT_MIN_MS + Math.floor(unit(this.random) *
       (REACTION_WAIT_MAX_MS - REACTION_WAIT_MIN_MS + 1));
     const longest = Math.max(...this.plan.actions.map(action => action.durationSeconds * 1000));
@@ -90,7 +105,12 @@ export class ReactionDrill {
           this.phase = "Complete";
         } else {
           this.number = Math.floor(unit(this.random) * this.plan.actions.length) + 1;
-          this.actionIndex = this.reverse ? this.plan.actions.length - this.number : this.number - 1;
+          if (isDirectionalReaction(this.plan)) {
+            this.outsideDirection = Math.floor(unit(this.random) * 2);
+            this.actionIndex = this.followOutside ? this.outsideDirection : this.number - 1;
+          } else {
+            this.actionIndex = this.reverse ? this.plan.actions.length - this.number : this.number - 1;
+          }
           this.phase = "Prompt";
           this.deadline = now + REACTION_PROMPT_MS;
         }
@@ -144,8 +164,17 @@ export class ReactionDrill {
   }
 
   get demoActionIndex() { return this.phase === "Feedback" ? this.actionIndex : -1; }
-  get cue() { return ['Prompt', 'Countdown'].includes(this.phase) ? String(this.number) :
-    this.phase === 'Stop' ? 'STOP' :
-    this.phase === "Feedback" ? this.plan.actions[this.actionIndex].label :
-      this.phase === "Reset" ? "Reset" : "Ready"; }
+  get cue() { return this.getCue(); }
+
+  getCue(mirror = false) {
+    if (this.phase === 'Prompt' && isDirectionalReaction(this.plan)) {
+      const arrow = direction => (direction === 1) !== mirror ? '→' : '←';
+      const outside = arrow(this.outsideDirection);
+      return `${outside} ${arrow(this.number - 1)} ${outside}`;
+    }
+    if (this.phase === 'Prompt' || this.phase === 'Countdown') return String(this.number);
+    if (this.phase === 'Stop') return 'STOP';
+    if (this.phase === 'Feedback') return this.plan.actions[this.actionIndex].label;
+    return this.phase === 'Reset' ? 'Reset' : 'Ready';
+  }
 }

@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { ReactionDrill, resolveReactionDrills } from '../reaction-drills.js';
-import { getWorkoutCatalog, FITNESS_COVERAGE_EXERCISE_IDS } from '../workout.js';
+import {
+  CURRENT_CATALOG_REVISION, DIRECTIONAL_REACTION_EXERCISE_IDS,
+  FITNESS_COVERAGE_EXERCISE_IDS, getWorkoutCatalog, LEGACY_REACTION_CHOICE_IDS,
+} from '../workout.js';
 const json = relative => JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8'));
 const catalog = json('../../NomadicMethod/Assets/exercises.json');
 const document = json('../../NomadicMethod/Assets/reaction_drills.json');
@@ -82,13 +85,43 @@ test('a complete decision, real action and reset must fit before another cue', (
   assert.equal(delayed.phase, 'Complete');
   assert.equal(delayed.demoActionIndex, -1);
 });
-test('twenty-five explicit protocols retain nine physical movement families', () => {
-  assert.equal(plans.size, 25);
-  for (const family of document.families) {
-    const members = [...plans.values()].filter(p => p.familyId === family.id);
-    assert.deepEqual(members.map(p => p.actions.length), ['squat', 'hinge', 'heel', 'trunk'].includes(family.id) ? [4] : family.id === 'arm' ? [1, 2, 4, 4, 1] : [2, 4, 4, 1]);
-    assert.equal(new Set(members.map(p => catalog.find(e => e.id === p.exerciseId).sessionMovementId)).size, 1);
-    assert.ok(members.every(p => catalog.find(e => e.id === p.exerciseId).insectCompatibility === 'Incompatible'));
+test('directional cues select one side under the announced rule', () => {
+  for (const [context, followOutside, side] of [[0.25, false, 0], [0.75, true, 1]]) {
+    const random = [context, 0, 0.25, 0.75];
+    const plan = {
+      protocol: 'DirectionalContext',
+      actions: [{ label: 'Left', durationSeconds: 1 }, { label: 'Right', durationSeconds: 1 }],
+    };
+    const drill = new ReactionDrill(plan, () => random.shift());
+    assert.equal(drill.advance(0, 45000, false), false);
+    assert.equal(random.length, 4);
+    assert.equal(drill.advance(0, 45000), true);
+    assert.equal(drill.followOutside, followOutside);
+    assert.equal(drill.advance(1200, 43800), true);
+    assert.equal(drill.cue, '→ ← →');
+    assert.equal(drill.getCue(true), '← → ←');
+    assert.equal(drill.actionIndex, side);
+    assert.equal(drill.demoActionIndex, -1);
+    assert.equal(drill.advance(1850, 43150), true);
+    assert.equal(drill.demoActionIndex, side);
+  }
+});
+
+test('new sessions get one movement per reaction drill and old sessions retain their plan', () => {
+  assert.equal(plans.size, 25 + DIRECTIONAL_REACTION_EXERCISE_IDS.length);
+  assert.deepEqual([...plans.values()].filter(p => p.protocol === 'DirectionalContext').map(p => p.exerciseId),
+    DIRECTIONAL_REACTION_EXERCISE_IDS);
+  assert.deepEqual([...plans.values()].filter(p => ['TwoChoice', 'FourChoice', 'ContextChoice'].includes(p.protocol))
+    .map(p => p.exerciseId), LEGACY_REACTION_CHOICE_IDS);
+  const previous = new Set(getWorkoutCatalog(catalog, 110).map(exercise => exercise.id));
+  const current = new Set(getWorkoutCatalog(catalog, CURRENT_CATALOG_REVISION).map(exercise => exercise.id));
+  assert.ok(LEGACY_REACTION_CHOICE_IDS.every(id => previous.has(id) && !current.has(id)));
+  for (const id of DIRECTIONAL_REACTION_EXERCISE_IDS) {
+    assert.ok(!previous.has(id) && current.has(id));
+    const [left, right] = plans.get(id).actions;
+    assert.equal(left.sourceId, right.sourceId);
+    assert.equal(left.video, right.video);
+    assert.notEqual(left.mirror, right.mirror);
   }
 });
 test('unavailable, malformed or duplicate response definitions fail closed', () => {

@@ -50,8 +50,8 @@ test('Hard Floor permits the reviewed fixed-thumb drills and Deep-Squat Walk', (
     assert.equal(isCompatibleWithWorkoutModifiers(byId.get(id), profile & ~M.HardFloor), true, String(id));
   }
   const previous = new Map(getWorkoutCatalog(catalog, 109).map(exercise => [exercise.id, exercise]));
-  assert.deepEqual(catalog.filter(exercise =>
-    previous.get(exercise.id).hardFloorCompatibility !== exercise.hardFloorCompatibility)
+  assert.deepEqual([...previous.values()].filter(exercise =>
+    byId.get(exercise.id).hardFloorCompatibility !== exercise.hardFloorCompatibility)
     .map(exercise => exercise.id).sort((a, b) => a - b), restoredIds);
   for (const id of restoredIds) {
     assert.equal(isCompatibleWithWorkoutModifiers(previous.get(id), profile), false, String(id));

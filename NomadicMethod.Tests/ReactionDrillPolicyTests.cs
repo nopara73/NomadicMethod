@@ -117,8 +117,35 @@ public sealed class ReactionDrillPolicyTests
         Assert.Equal("Complete", delayed.Phase);
         Assert.Equal(-1, delayed.DemoActionIndex);
     }
+    [Theory]
+    [InlineData(0.25, false, 0)]
+    [InlineData(0.75, true, 1)]
+    public void DirectionalCueSelectsOneSideUnderTheAnnouncedRule(double context, bool followOutside, int side)
+    {
+        double[] random = [context, 0, 0.25, 0.75];
+        int draw = 0;
+        var plan = new ReactionPlan
+        {
+            Protocol = "DirectionalContext",
+            Actions = [new ReactionAction { Label = "Left", DurationSeconds = 1 },
+                new ReactionAction { Label = "Right", DurationSeconds = 1 }],
+        };
+        var drill = new ReactionDrill(plan, () => random[draw++]);
+        Assert.False(drill.Advance(0, 45000, mediaReady: false));
+        Assert.Equal(0, draw);
+        Assert.True(drill.Advance(0, 45000));
+        Assert.Equal(followOutside, drill.FollowOutside);
+        Assert.True(drill.Advance(1200, 43800));
+        Assert.Equal("→ ← →", drill.Cue);
+        Assert.Equal("← → ←", drill.GetCue(mirror: true));
+        Assert.Equal(side, drill.ActionIndex);
+        Assert.Equal(-1, drill.DemoActionIndex);
+        Assert.True(drill.Advance(1850, 43150));
+        Assert.Equal(side, drill.DemoActionIndex);
+    }
+
     [Fact]
-    public void CanonicalAssetResolvesTwentyFiveProtocolsAcrossNinePhysicalFamilies()
+    public void OnlyNewWorkoutsReplaceTheLegacyResponseMenus()
     {
         var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             Converters = { new JsonStringEnumConverter() } };
@@ -126,15 +153,28 @@ public sealed class ReactionDrillPolicyTests
             Path.Combine(AppContext.BaseDirectory, "Assets", "exercises.json")), options)!;
         using Stream stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Assets", "reaction_drills.json"));
         IReadOnlyDictionary<int, ReactionPlan> plans = ReactionDrill.Load(stream, catalog);
-        Assert.Equal(25, plans.Count);
-        Assert.Equal(9, plans.Values.Select(p => p.FamilyId).Distinct().Count());
-        foreach (var family in plans.Values.GroupBy(p => p.FamilyId))
+        var directional = WorkoutCatalogPolicy.DirectionalReactionExerciseIds;
+        var legacy = WorkoutCatalogPolicy.LegacyReactionChoiceExerciseIds;
+        Assert.Equal(25 + directional.Count, plans.Count);
+        Assert.True(directional.SetEquals(plans.Values.Where(p => p.IsDirectional).Select(p => p.ExerciseId)));
+        Assert.True(legacy.SetEquals(plans.Values
+            .Where(p => p.Protocol is "TwoChoice" or "FourChoice" or "ContextChoice")
+            .Select(p => p.ExerciseId)));
+
+        var oldIds = WorkoutCatalogPolicy.ForWorkout(catalog, 110).Select(e => e.Id).ToHashSet();
+        var newIds = WorkoutCatalogPolicy.ForWorkout(catalog, CatalogMigrationRules.CurrentCatalogRevision)
+            .Select(e => e.Id).ToHashSet();
+        Assert.True(legacy.IsSubsetOf(oldIds));
+        Assert.False(legacy.Overlaps(newIds));
+        Assert.True(directional.IsSubsetOf(newIds));
+        Assert.False(directional.Overlaps(oldIds));
+        Assert.All(plans.Values.Where(p => p.IsDirectional), plan =>
         {
-            Assert.Equal(family.Key is "squat" or "hinge" or "heel" or "trunk" ? new[] { 4 } :
-                family.Key == "arm" ? new[] { 1, 2, 4, 4, 1 } : new[] { 2, 4, 4, 1 },
-                family.Select(p => p.Actions.Length));
-            Assert.Single(family.Select(p => catalog.Single(e => e.Id == p.ExerciseId).SessionMovementId).Distinct());
-        }
+            Assert.Equal(2, plan.Actions.Length);
+            Assert.Equal(plan.Actions[0].SourceId, plan.Actions[1].SourceId);
+            Assert.Equal(plan.Actions[0].Video, plan.Actions[1].Video);
+            Assert.NotEqual(plan.Actions[0].Mirror, plan.Actions[1].Mirror);
+        });
     }
     [Fact]
     public void MissingPlansAndResponseMuscleMismatchesFailClosed()

@@ -14,7 +14,8 @@ resolveReactionDrills(document, catalog);
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const check = process.argv.includes('--check');
 const additionsOnly = process.argv.includes('--additions-only');
-const addedFamilies = ['squat', 'hinge', 'heel', 'trunk'];
+const legacyContextFamilies = ['squat', 'hinge', 'heel', 'trunk'];
+const directionalFamilies = ['torso-twist', 'knee-lift', 'arm-raise', 'heel-raise', 'lateral-leg-lift', 'single-leg-hinge', 'b-stance-squat'];
 for (const family of document.families) {
   for (const action of family.actions) {
     const source = catalog.find(exercise => exercise.id === action.sourceId);
@@ -27,7 +28,7 @@ for (const family of document.families) {
         action.previewSeconds >= action.durationSeconds) throw new Error('Invalid reviewed reaction segment.');
     const output = path.join(assets, action.video);
     const preview = path.join(assets, action.preview);
-    if (check || (additionsOnly && !addedFamilies.includes(family.id))) {
+    if (check || (additionsOnly && !directionalFamilies.includes(family.id))) {
       for (const [file, expected] of [[output, action.videoSha256], [preview, action.previewSha256]]) {
         if (!expected || !existsSync(file) || sha(readFileSync(file)) !== expected) {
           throw new Error(`Reaction asset changed or missing: ${file}`);
@@ -61,11 +62,14 @@ const expectedPlans = [
   { exerciseId: 1621, familyId: 'arm', protocol: 'Initiation' },
   ...['punch', 'knee', 'arm', 'kick', 'crouch'].map((familyId, index) =>
     ({ exerciseId: 1605 + index * 10, familyId, protocol: 'StopOnly' })),
-  ...addedFamilies.map((familyId, index) =>
+  ...legacyContextFamilies.map((familyId, index) =>
     ({ exerciseId: 1741 + index, familyId, protocol: 'ContextChoice' })),
+  ...directionalFamilies.map((familyId, index) =>
+    ({ exerciseId: 1745 + index, familyId, protocol: 'DirectionalContext' })),
 ].sort((a, b) => a.exerciseId - b.exerciseId);
-if (document.families.length !== 9 ||
+if (document.families.length !== 9 + directionalFamilies.length ||
     JSON.stringify(document.plans) !== JSON.stringify(expectedPlans))
-  throw new Error('Expected the twenty-one original protocols and four reviewed context-choice additions.');
+  throw new Error('Reaction plans differ from the reviewed legacy and directional protocols.');
 if (!check) writeFileSync(definitionPath, `${JSON.stringify(document, null, 2)}\n`);
-console.log(`Reaction media ${check ? 'verified' : 'generated'}: 9 families, 25 plans, 36 exact responses.`);
+const clips = new Set(document.families.flatMap(family => family.actions.map(action => action.video)));
+console.log(`Reaction media ${check ? 'verified' : 'generated'}: ${document.families.length} families, ${document.plans.length} plans, ${clips.size} exact clips.`);

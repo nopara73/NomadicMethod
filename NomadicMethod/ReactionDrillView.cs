@@ -104,6 +104,8 @@ internal sealed class ReactionDrillView : FrameLayout
             video.SurfaceTextureListener = listener;
             stage.AddView(video, new LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
 
+            if (plan.IsDirectional) continue;
+
             var card = new LinearLayout(context) { Orientation = Orientation.Vertical, Focusable = true };
             card.ContentDescription = $"Preview {action.Label}";
             card.Click += (_, _) => PreviewAction(actionIndex);
@@ -144,7 +146,10 @@ internal sealed class ReactionDrillView : FrameLayout
                 { LeftMargin = Dp(2), RightMargin = Dp(2) });
         }
         stage.AddView(_cue, new LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
-        column.AddView(cards, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+        if (!plan.IsDirectional)
+            column.AddView(cards, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+        else
+            cards.Dispose();
         Render(null, false);
         }
         catch
@@ -192,21 +197,28 @@ internal sealed class ReactionDrillView : FrameLayout
         if (_previewEnabled) SetPreviewEnabled(false);
         foreach (View card in _cards) card.Clickable = false;
         bool reverse = drill?.Reverse == true;
-        _context.Text = _plan.Protocol == "StopOnly" ? "3 · 2 · 1 → action; STOP → stay"
-            : _plan.Protocol == "ContextChoice"
-                ? (reverse ? "⇄  Reverse" : "→  In order") : "Number → action";
+        _context.Text = _plan.Protocol switch
+        {
+            "DirectionalContext" => drill?.FollowOutside == true ? "Follow the outer arrows" : "Follow the middle arrow",
+            "StopOnly" => "3 · 2 · 1 → action; STOP → stay",
+            "ContextChoice" => reverse ? "⇄  Reverse" : "→  In order",
+            _ => "Number → action",
+        };
         int active = drill?.DemoActionIndex ?? -1;
         int previous = _activeIndex;
         _activeIndex = active;
         for (int index = 0; index < _players.Length; index++)
         {
-            int number = reverse ? _players.Length - index : index + 1;
-            _labels[index].Text = _plan.Actions[index].Label;
-            _numbers[index].Text = number.ToString();
-            _cards[index].ContentDescription = $"Preview {number}: {_plan.Actions[index].Label}";
             float scale = mirror ^ _plan.Actions[index].Mirror ? -1f : 1f;
             _videos[index].ScaleX = scale;
-            _images[index].ScaleX = scale;
+            if (!_plan.IsDirectional)
+            {
+                int number = reverse ? _players.Length - index : index + 1;
+                _labels[index].Text = _plan.Actions[index].Label;
+                _numbers[index].Text = number.ToString();
+                _cards[index].ContentDescription = $"Preview {number}: {_plan.Actions[index].Label}";
+                _images[index].ScaleX = scale;
+            }
             bool shown = index == active;
             _videos[index].Alpha = shown ? 1f : 0f;
             try
@@ -218,8 +230,9 @@ internal sealed class ReactionDrillView : FrameLayout
             catch (Exception) { Fail(); return; }
         }
         _cue.Visibility = active >= 0 ? ViewStates.Invisible : ViewStates.Visible;
-        _cue.Text = drill?.Cue ?? "Ready";
-        _cue.TextSize = drill?.Phase is "Prompt" or "Countdown" or "Stop" ? 64 : 28;
+        _cue.Text = drill?.GetCue(mirror) ?? "Ready";
+        _cue.TextSize = drill?.Phase is "Prompt" or "Countdown" or "Stop"
+            ? (_plan.IsDirectional ? 44 : 64) : 28;
         _cue.SetTextColor(drill?.Phase is "Prompt" or "Countdown"
             ? Color.Rgb(37, 122, 73) : Color.Rgb(32, 35, 38));
     }

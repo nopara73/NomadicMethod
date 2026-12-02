@@ -54,7 +54,8 @@ public sealed class CatalogPositionTests
             Assert.Equal(old.GetProperty("directionSequence").GetString(), actual.DirectionSequence.ToString());
             Assert.Equal(JsonSerializer.Deserialize<ExerciseSequenceBlock[]>(old.GetProperty("sequenceBlocks"), Options), actual.SequenceBlocks);
         }
-        Assert.Equal(catalog, WorkoutCatalogPolicy.ForWorkout(catalog, CatalogMigrationRules.CurrentCatalogRevision));
+        Assert.Equal(catalog.Where(exercise => !WorkoutCatalogPolicy.LegacyReactionChoiceExerciseIds.Contains(exercise.Id)),
+            WorkoutCatalogPolicy.ForWorkout(catalog, CatalogMigrationRules.CurrentCatalogRevision));
     }
 
     [Theory]

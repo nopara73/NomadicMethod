@@ -9,6 +9,7 @@ import {
   isAcceptedMaterialityDeficiency,
   BROAD_COVERAGE_RESOLUTION_MINUTES,
   CURRENT_CATALOG_REVISION,
+  getWorkoutCatalog,
   SHORT_WORKOUT_COVERAGE_MAXIMUM_MINUTES,
   MINIMUM_EXERCISES_PER_SHORT_MODIFIER_PAIR_STATE_PER_GROUP,
   MINIMUM_EXERCISES_PER_LEGACY_MODIFIER_PAIR_STATE_PER_GROUP,
@@ -41,15 +42,16 @@ const outputPath = path.join(
 
 const catalogSource = await readFile(catalogPath, "utf8");
 const catalog = JSON.parse(catalogSource);
-const anatomicalGroupInventory = getAnatomicalGroupVarietyInventory(catalog);
+const selectableCatalog = getWorkoutCatalog(catalog, CURRENT_CATALOG_REVISION);
+const anatomicalGroupInventory = getAnatomicalGroupVarietyInventory(selectableCatalog);
 const anatomicalGroupVariety = anatomicalGroupInventory.filter(row => row.matchingExerciseCount < row.requiredExerciseCount);
-const pairwise = findWorkoutModifierPairCoverageDeficiencies(catalog);
+const pairwise = findWorkoutModifierPairCoverageDeficiencies(selectableCatalog);
 const hardFloorCategory =
-  findHardFloorCategoryCoverageDeficiencies(catalog);
-const muscularDemand = findMuscularDemandCoverageDeficiencies(catalog);
-const materiality = findWorkoutModifierMaterialityDeficiencies(catalog);
-const distinctLineup = findWorkoutProfileLineupDeficiencies(catalog);
-const completeLineup = findCompleteWorkoutProfileLineupDeficiencies(catalog);
+  findHardFloorCategoryCoverageDeficiencies(selectableCatalog);
+const muscularDemand = findMuscularDemandCoverageDeficiencies(selectableCatalog);
+const materiality = findWorkoutModifierMaterialityDeficiencies(selectableCatalog);
+const distinctLineup = findWorkoutProfileLineupDeficiencies(selectableCatalog);
+const completeLineup = findCompleteWorkoutProfileLineupDeficiencies(selectableCatalog);
 
 const report = {
   catalogRevision: CURRENT_CATALOG_REVISION,

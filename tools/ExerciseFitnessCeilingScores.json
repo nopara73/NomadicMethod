@@ -3,8 +3,8 @@
   "status": "provisional",
   "assessedOn": "2026-10-31",
   "blockSeconds": 45,
-  "catalogRevision": 110,
-  "catalogSha256": "c5e9afdd7ede413ddd8f66d51b82572379424f2ab130d779a3b065c2b157ee06",
+  "catalogRevision": 111,
+  "catalogSha256": "ce06bff4523a47dbe05bf454893d64366dbf65762dd4f646cff15ffccd0a7013",
   "dimensions": [
     "cardiorespiratoryEndurance",
     "muscularStrength",
@@ -12117,6 +12117,66 @@
         "coordination": false,
         "power": false,
         "reactionTime": false,
+        "speed": false
+      }
+    },
+    "directional-reaction": {
+      "basis": "An unpredictable signal initiates one of two sides of a single movement. Matching arrows support two-choice selection. Opposing arrows require resolving directional interference. The pre-cued middle-or-outer rule changes which arrow determines the response. These are explicit levels of the implemented decision task. The brief, spaced trials carry a reaction claim only.",
+      "trainingConditions": "Preview the complete natural action. Follow the announced arrow position and begin one controlled repetition in the cued direction. Return to the starting position for the next cue. There is no no-go stimulus or measured reaction outcome.",
+      "exerciseIds": [
+        1745,
+        1746,
+        1747,
+        1748,
+        1749,
+        1750,
+        1751
+      ],
+      "levels": {
+        "cardiorespiratoryEndurance": [
+          1
+        ],
+        "muscularStrength": [
+          1
+        ],
+        "muscularEndurance": [
+          1
+        ],
+        "flexibility": [
+          1
+        ],
+        "agility": [
+          1
+        ],
+        "balance": [
+          1
+        ],
+        "coordination": [
+          1
+        ],
+        "power": [
+          1
+        ],
+        "reactionTime": [
+          1,
+          3,
+          4,
+          5
+        ],
+        "speed": [
+          1
+        ]
+      },
+      "trainingCharacteristics": {
+        "cardiorespiratoryEndurance": false,
+        "muscularStrength": false,
+        "muscularEndurance": false,
+        "flexibility": false,
+        "agility": false,
+        "balance": false,
+        "coordination": false,
+        "power": false,
+        "reactionTime": true,
         "speed": false
       }
     }

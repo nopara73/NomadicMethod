@@ -593,4 +593,11 @@
     1742 = @{ Name = 'Hip Hinge Reactions · Context Choices'; Region = 'BACK'; Practice = 'Reaction training'; MotionProfile = 'ReactionContext1742' }
     1743 = @{ Name = 'Heel Raise Reactions · Context Choices'; Region = 'FEET'; Practice = 'Reaction training'; MotionProfile = 'ReactionContext1743' }
     1744 = @{ Name = 'Trunk Movement Reactions · Context Choices'; Region = 'CORE'; Practice = 'Reaction training'; MotionProfile = 'ReactionContext1744' }
+    1745 = @{ Name = 'Torso Twist · Arrow Cues'; Region = 'CORE'; Practice = 'Reaction training'; MotionProfile = 'DirectionalReaction1745' }
+    1746 = @{ Name = 'Standing Knee Lift · Arrow Cues'; Region = 'HIPS'; Practice = 'Reaction training'; MotionProfile = 'DirectionalReaction1746' }
+    1747 = @{ Name = 'Overhead Arm Raise · Arrow Cues'; Region = 'SHOULDERS'; Practice = 'Reaction training'; MotionProfile = 'DirectionalReaction1747' }
+    1748 = @{ Name = 'Bent-Knee Heel Raise · Arrow Cues'; Region = 'LEGS'; Practice = 'Reaction training'; MotionProfile = 'DirectionalReaction1748' }
+    1749 = @{ Name = 'Standing Lateral Leg Lift · Arrow Cues'; Region = 'HIPS'; Practice = 'Reaction training'; MotionProfile = 'DirectionalReaction1749' }
+    1750 = @{ Name = 'Single-Leg Hinge · Arrow Cues'; Region = 'HIPS'; Practice = 'Reaction training'; MotionProfile = 'DirectionalReaction1750' }
+    1751 = @{ Name = 'B-Stance Squat · Arrow Cues'; Region = 'LEGS'; Practice = 'Reaction training'; MotionProfile = 'DirectionalReaction1751' }
 }

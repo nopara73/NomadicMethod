@@ -53,6 +53,12 @@ const contextReview = JSON.parse(readFileSync(new URL(
 // later surface correction when comparing metadata from an earlier review.
 export function beforeSurfaceReview(exercise, reviewedRevision) {
   exercise = beforeNameReview(exercise);
+  // Revision 111 explicitly declares self-identity on these existing sources
+  // so the directional protocols share the same movement identity.
+  if (reviewedRevision < 111 && [21, 196, 295, 612].includes(exercise.id)) {
+    assert.equal(exercise.sessionMovementId, exercise.id);
+    delete exercise.sessionMovementId;
+  }
   for (const snapshot of frozenWorkoutProtocols.laterSnapshots.toReversed()) {
     const compatibility = snapshot.hardFloorCompatibility?.[exercise.id];
     if (reviewedRevision < snapshot.beforeRevision && compatibility !== undefined)

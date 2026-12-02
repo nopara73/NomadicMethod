@@ -1,11 +1,14 @@
+import { isDirectionalReaction } from './reaction-drills.js';
+
 // Prepare every real response before starting. The correct demonstration only
 // appears after the decision window; cards preview complete actions in Ready.
 export class ReactionDrillView {
   constructor(host, plan, assetUrl, onReady, onError) {
     Object.assign(this, { plan, onReady, onError, ready: false, disposed: false,
       failed: false, mirrored: false, activeIndex: -1, previewEnabled: false, previewIndex: 0 });
+    this.directional = isDirectionalReaction(plan);
     this.prepared = plan.actions.map(() => false);
-    this.imagesPrepared = plan.actions.map(() => false);
+    this.imagesPrepared = this.directional ? [] : plan.actions.map(() => false);
     this.images = [];
     this.objectUrls = [];
     this.downloads = new AbortController();
@@ -13,7 +16,7 @@ export class ReactionDrillView {
     this.numbers = [];
     this.buttons = [];
     this.root = document.createElement('div');
-    this.root.className = 'reaction-drill';
+    this.root.className = this.directional ? 'reaction-drill directional' : 'reaction-drill';
     this.context = document.createElement('div');
     this.context.className = 'reaction-drill-context';
     this.stage = document.createElement('div');
@@ -24,25 +27,27 @@ export class ReactionDrillView {
     const cards = document.createElement('div');
     cards.className = 'reaction-drill-cards';
     this.videos = plan.actions.map((action, index) => {
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'reaction-drill-card';
-      card.setAttribute('aria-label', `Preview ${action.label}`);
-      card.onclick = () => this.previewAction(index);
-      this.buttons.push(card);
-      const image = document.createElement('img');
-      image.alt = '';
-      image.onload = () => { this.imagesPrepared[index] = image.naturalWidth > 0; this.checkReady(); };
-      image.onerror = () => this.fail();
-      image.src = assetUrl(action.preview);
-      this.images.push(image);
-      const number = document.createElement('span');
-      number.className = 'reaction-drill-number';
-      this.numbers.push(number);
-      const label = document.createElement('span');
-      this.labels.push(label);
-      card.append(image, number, label);
-      cards.append(card);
+      if (!this.directional) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'reaction-drill-card';
+        card.setAttribute('aria-label', `Preview ${action.label}`);
+        card.onclick = () => this.previewAction(index);
+        this.buttons.push(card);
+        const image = document.createElement('img');
+        image.alt = '';
+        image.onload = () => { this.imagesPrepared[index] = image.naturalWidth > 0; this.checkReady(); };
+        image.onerror = () => this.fail();
+        image.src = assetUrl(action.preview);
+        this.images.push(image);
+        const number = document.createElement('span');
+        number.className = 'reaction-drill-number';
+        this.numbers.push(number);
+        const label = document.createElement('span');
+        this.labels.push(label);
+        card.append(image, number, label);
+        cards.append(card);
+      }
       const video = document.createElement('video');
       Object.assign(video, { muted: true, playsInline: true, preload: 'auto' });
       video.setAttribute('aria-hidden', 'true');
@@ -65,7 +70,8 @@ export class ReactionDrillView {
       return video;
     });
     this.stage.append(this.cue);
-    this.root.append(this.context, this.stage, cards);
+    this.root.append(this.context, this.stage);
+    if (!this.directional) this.root.append(cards);
     host.append(this.root);
     this.setMirror(false);
     this.render(null);
@@ -121,7 +127,7 @@ export class ReactionDrillView {
     this.plan.actions.forEach((action, index) => {
       const transform = mirrored !== action.mirror ? 'scaleX(-1)' : '';
       this.videos[index].style.transform = transform;
-      this.images[index].style.transform = transform;
+      if (this.images[index]) this.images[index].style.transform = transform;
     });
   }
 
@@ -150,9 +156,13 @@ export class ReactionDrillView {
     if (this.previewEnabled) this.setPreviewEnabled(false);
     this.buttons.forEach(button => { button.disabled = true; });
     const reverse = drill?.reverse === true;
-    this.context.textContent = this.plan.protocol === 'StopOnly' ? '3 · 2 · 1 → action; STOP → stay'
-      : this.plan.protocol === 'ContextChoice'
-        ? (reverse ? '⇄  Reverse' : '→  In order') : 'Number → action';
+    if (this.directional) {
+      this.context.textContent = drill?.followOutside ? 'Follow the outer arrows' : 'Follow the middle arrow';
+    } else {
+      this.context.textContent = this.plan.protocol === 'StopOnly' ? '3 · 2 · 1 → action; STOP → stay'
+        : this.plan.protocol === 'ContextChoice'
+          ? (reverse ? '⇄  Reverse' : '→  In order') : 'Number → action';
+    }
     this.labels.forEach((label, index) => {
       const number = reverse ? this.plan.actions.length - index : index + 1;
       label.textContent = this.plan.actions[index].label;
@@ -170,7 +180,7 @@ export class ReactionDrillView {
       else if (!shown) video.pause();
     });
     this.cue.hidden = active >= 0;
-    this.cue.textContent = drill?.cue ?? 'Ready';
+    this.cue.textContent = drill?.getCue(this.mirrored) ?? 'Ready';
     this.cue.classList.toggle('number', ['Prompt', 'Countdown'].includes(drill?.phase));
     this.cue.classList.toggle('stop', drill?.phase === 'Stop');
   }

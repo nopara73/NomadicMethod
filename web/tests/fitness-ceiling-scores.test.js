@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { resolveReactionDrills } from '../reaction-drills.js';
+import { LEGACY_REACTION_CHOICE_IDS } from '../workout.js';
 import { assertMinimumCoverage, buildAudit, coveragePolicy, dimensions, renderCoverageReport, renderScores } from '../../tools/generate-exercise-fitness-ceiling-scores.mjs';
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const catalogSource = read('../../NomadicMethod/Assets/exercises.json').replaceAll('\r\n', '\n');
@@ -42,8 +43,12 @@ test('coverage counts supported sets, deduplicates within each cell and passes e
   assert.equal(coveragePolicy.minimumDistinctSessionMovements, 5);
   assert.doesNotThrow(() => assertMinimumCoverage(summary));
   for (const d of dimensions) for (const level of [1,2,3,4,5]) {
-    const expected = [...new Set(rows.filter(r => r.trainingCharacteristics[d] && r[d].includes(level)).map(r => r.sessionMovementId))].sort((a,b)=>a-b);
+    const expected = [...new Set(rows.filter(r => !LEGACY_REACTION_CHOICE_IDS.includes(r.id) &&
+      r.trainingCharacteristics[d] && r[d].includes(level)).map(r => r.sessionMovementId))].sort((a,b)=>a-b);
     assert.deepEqual(summary.coverage[d][level].sessionMovementIds, expected);
+  }
+  for (const level of [3, 4, 5]) {
+    assert.deepEqual(summary.coverage.reactionTime[level].sessionMovementIds, [21, 144, 196, 266, 295, 612, 804]);
   }
   assert.equal(renderCoverageReport(summary), read('../../docs/catalog-audit/acsm-fitness-ceiling-gaps.md').replaceAll('\r\n','\n'));
 });

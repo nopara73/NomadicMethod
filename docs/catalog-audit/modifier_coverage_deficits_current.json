@@ -1,7 +1,7 @@
 {
-  "catalogRevision": 110,
-  "catalogRecordCount": 934,
-  "catalogSha256": "c5e9afdd7ede413ddd8f66d51b82572379424f2ab130d779a3b065c2b157ee06",
+  "catalogRevision": 111,
+  "catalogRecordCount": 941,
+  "catalogSha256": "ce06bff4523a47dbe05bf454893d64366dbf65762dd4f646cff15ffccd0a7013",
   "policy": {
     "anatomicalGroupMinimum": 10,
     "treatment": "Availability, complete atomic lineups and modifier materiality must have zero deficits outside the exact owner-accepted exceptions. Affected coverage slots are omitted and the selected workout duration is preserved. Repeated complete movements are allowed. Distinct-lineup and demand-category arrays are diagnostics, not release gates.",
@@ -739,7 +739,7 @@
       "minutes": 3,
       "groupId": "r3.lower-limbs",
       "groupName": "Lower limbs",
-      "matchingExerciseCount": 460,
+      "matchingExerciseCount": 461,
       "requiredExerciseCount": 10,
       "sessionMovementIds": [
         15,
@@ -956,6 +956,7 @@
         608,
         609,
         611,
+        612,
         613,
         615,
         618,

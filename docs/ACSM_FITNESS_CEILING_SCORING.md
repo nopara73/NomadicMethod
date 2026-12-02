@@ -16,6 +16,23 @@ scoring dimensions. ACSM supplies the component framework; the five NM ability
 tiers use the familiar Dreyfus names. **Neither source validates these exercise
 assignments or supplies physiological cutoffs for the NM numbers.**
 
+## Single-movement reaction drills
+
+Revision 111 replaces the numbered movement menus in new workouts with one
+demonstrated exercise per block. Each arrow drill uses one reviewed human
+movement, shown in opposing orientations from the same source. The source
+and its cue version share a session movement identity. Saved earlier
+workouts retain the original response media and instructions.
+
+The directional task uses unpredictable onset for initiation (1), left/right
+choice (3), conflicting arrows for interference (4), and a pre-cued
+middle/outer rule that can change between trials (5). Each trial reveals its
+demonstration after the decision window. The training grades describe the
+implemented task. The app records usual workout feedback and does not
+measure latency or accuracy. The task design draws on the
+[flanker experiment](https://doi.org/10.3758/BF03203267) and
+[task switching experiment](https://doi.org/10.1037/0096-3445.124.2.207).
+
 ## Interpret a set
 
 Numbers 1–5 mean novice, advanced beginner, competent, proficient and expert

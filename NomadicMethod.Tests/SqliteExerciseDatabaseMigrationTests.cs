@@ -111,7 +111,7 @@ public sealed class SqliteExerciseDatabaseMigrationTests
     [InlineData(125)]
     public void EverySupportedDatabaseCanUpgradeToTheCurrentCatalog(int oldVersion)
     {
-        Assert.Equal(126, ExerciseDatabaseVersionPolicy.CurrentVersion);
+        Assert.Equal(127, ExerciseDatabaseVersionPolicy.CurrentVersion);
         Assert.True(ExerciseDatabaseVersionPolicy.IsSupportedNonDestructiveUpgrade(
             oldVersion,
             ExerciseDatabaseVersionPolicy.CurrentVersion));
@@ -178,7 +178,7 @@ public sealed class SqliteExerciseDatabaseMigrationTests
         Assert.Equal(prior.Keys.Order(), preserved.Order());
         Assert.DoesNotContain(preserved, WorkoutCatalogPolicy.SlotVarietyExerciseIds.Contains);
         Assert.DoesNotContain(WorkoutCatalogPolicy.BodyCircleExerciseId, preserved);
-        Assert.Equal(129, catalog.Length - preserved.Count);
+        Assert.Equal(136, catalog.Length - preserved.Count);
         Assert.All(prior, item => Assert.Equal(item.Key % 17 - 8, item.Value.Score));
         Assert.True(ExerciseDatabaseVersionPolicy.IsSupportedNonDestructiveUpgrade(
             97, ExerciseDatabaseVersionPolicy.CurrentVersion));
@@ -213,7 +213,7 @@ public sealed class SqliteExerciseDatabaseMigrationTests
         plans.Position = 0;
         IReadOnlyDictionary<int, ReactionPlan> loaded = ReactionDrill.Load(plans, catalog);
         Assert.Equal("Initiation", loaded[1621].Protocol);
-        Assert.Equal(25, loaded.Count);
+        Assert.Equal(32, loaded.Count);
         Assert.All(new[] { 1605, 1615, 1625, 1635, 1645 }, id => Assert.Equal("StopOnly", loaded[id].Protocol));
     }
 
@@ -266,7 +266,7 @@ public sealed class SqliteExerciseDatabaseMigrationTests
             catalog,
             storedVersion67);
 
-        Assert.Equal(934, catalog.Length);
+        Assert.Equal(941, catalog.Length);
         Assert.Equal(429, storedVersion67.Count);
         Assert.Equal(427, preserved.Count);
         Assert.DoesNotContain(520, preserved);
@@ -322,7 +322,7 @@ public sealed class SqliteExerciseDatabaseMigrationTests
             catalog,
             storedVersion69);
 
-        Assert.Equal(934, catalog.Length);
+        Assert.Equal(941, catalog.Length);
         Assert.Equal(448, storedVersion69.Count);
         Assert.Equal(storedVersion69.Keys.Order(), preserved.Order());
         Assert.All(storedVersion69, entry =>
@@ -429,7 +429,7 @@ public sealed class SqliteExerciseDatabaseMigrationTests
             catalog,
             storedVersion75);
 
-        Assert.Equal(934, catalog.Length);
+        Assert.Equal(941, catalog.Length);
         Assert.Equal(498, storedVersion75.Count);
         Assert.Equal(storedVersion75.Keys.Order(), preserved.Order());
         Assert.All(storedVersion75, entry =>
@@ -481,7 +481,7 @@ public sealed class SqliteExerciseDatabaseMigrationTests
             catalog,
             storedVersion81);
 
-        Assert.Equal(934, catalog.Length);
+        Assert.Equal(941, catalog.Length);
         Assert.Equal(500, storedVersion81.Count);
         Assert.Equal(storedVersion81.Keys.Order(), preserved.Order());
         Assert.All(storedVersion81, entry =>
@@ -523,7 +523,7 @@ public sealed class SqliteExerciseDatabaseMigrationTests
             catalog,
             storedVersion85);
 
-        Assert.Equal(934, catalog.Length);
+        Assert.Equal(941, catalog.Length);
         Assert.Equal(507, storedVersion85.Count);
         Assert.Equal(storedVersion85.Keys.Order(), preserved.Order());
         Assert.All(storedVersion85, entry =>
@@ -571,7 +571,7 @@ public sealed class SqliteExerciseDatabaseMigrationTests
             catalog,
             storedVersion87);
 
-        Assert.Equal(934, catalog.Length);
+        Assert.Equal(941, catalog.Length);
         Assert.Equal(511, storedVersion87.Count);
         Assert.Equal(storedVersion87.Keys.Order(), preserved.Order());
         Assert.All(storedVersion87, entry =>
@@ -630,7 +630,7 @@ public sealed class SqliteExerciseDatabaseMigrationTests
             catalog,
             storedVersion88);
 
-        Assert.Equal(934, catalog.Length);
+        Assert.Equal(941, catalog.Length);
         Assert.Equal(
             storedVersion88.Keys
                 .Except(ShyAuditReusedExerciseIds)

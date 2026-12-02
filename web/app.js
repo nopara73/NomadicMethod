@@ -2,7 +2,7 @@ import { ExerciseFeedbackView } from "./exercise-feedback.js";
 import { WORKOUT_VARIETY_UNAVAILABLE_MESSAGE } from "./workout-variety.js";
 import { FitnessProfileView, inspectFitnessProfile, parseFitnessRatings, serializeFitnessRatings, FITNESS_EVIDENCE_VERSION, FITNESS_UNAVAILABLE_MESSAGE } from "./fitness-profile.js";
 import { renderCompletionProfile } from "./completion-profile.js";
-import { resolveReactionDrills, ReactionDrill } from "./reaction-drills.js";
+import { isDirectionalReaction, resolveReactionDrills, ReactionDrill } from "./reaction-drills.js";
 import { ReactionDrillView } from "./reaction-drill-view.js";
 import {
   DEFAULT_WORKOUT_MODIFIERS,
@@ -1946,8 +1946,11 @@ function applyMovementPhase(phase) {
   setFullPhaseSurface("move");
   restartMediaForPhase();
 
-  elements.status.textContent = reactionDrillPlans.has(currentExercise.id)
-    ? "Match the number. Complete the action, then reset. 45 seconds."
+  const drillPlan = reactionDrillPlans.get(currentExercise.id);
+  elements.status.textContent = drillPlan
+    ? (isDirectionalReaction(drillPlan)
+      ? "Follow the arrow. Complete one repetition, then reset. 45 seconds."
+      : "Match the number. Complete the action, then reset. 45 seconds.")
     : isCurrentReactionCueEnabled()
     ? `${description}. Move on green; freeze on red. 45 seconds.`
     : `${description}, 45 seconds.`;

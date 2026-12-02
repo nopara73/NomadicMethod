@@ -4,8 +4,12 @@
     # rule never manufactures another physical identity. A workout may select
     # at most one member of a family as a base muscle-group slot.
     Families = @{
+        '196' = @(196, 1751) # Directional cue uses the existing movement.
+        '21' = @(21, 1750) # Directional cue uses the existing movement.
+        '612' = @(612, 1749) # The cue changes only the side of the existing movement.
+        '295' = @(295, 1748) # The cue changes only the side of the existing movement.
         '146' = @(146, 1742) # Hip-hinge response protocol; no new physical identity.
-        '804' = @(804, 1744) # Trunk response protocol; no new physical identity.
+        '804' = @(804, 1744, 1745) # Trunk response protocol; no new physical identity.
         '784' = @(784, 1740)
         '740' = @(740, 1738)
         '1522' = @(1522, 1734)
@@ -23,7 +27,7 @@
         '311' = @(311, 321, 816) # Same low-impact alternating side-tap jack
         '475' = @(475, 919) # Same marching head-turn movement; no independently verified fixed-gaze variant
         '579' = @(579, 580) # Standing back-to-wall shoulder slides and wall-angel range variant
-        '266' = @(266, 301, 1621, 1622, 1623, 1624, 1625) # Standing straight-arm lateral raises through complementary ranges
+        '266' = @(266, 301, 1621, 1622, 1623, 1624, 1625, 1747) # Standing straight-arm lateral raises through complementary ranges
         '264' = @(264, 275) # Standing shoulder-height arm circles and their small-circle naming variant
         '288' = @(288, 758, 1299, 1303) # Open- and closed-chain ankle circles; sides and directions never multiply identity
         '948' = @(948, 949) # Natural diagonal wood chop, upward and downward naming variants
@@ -74,7 +78,7 @@
         '1154' = @(1154, 1223) # Conservative floor movement identity
         '1187' = @(1187, 1193)
         # One identity per physical response family across choice protocols.
-        '144' = @(144, 1612, 1613, 1614, 1615)
+        '144' = @(144, 1612, 1613, 1614, 1615, 1746)
         '180' = @(180, 534, 1632, 1633, 1634, 1635)
         '1516' = @(1516, 1642, 1643, 1644, 1645)
         '1206' = @(1206, 1521, 1737) # Same standing forward-fold family, different demonstrated depth. # Conservative floor movement identity

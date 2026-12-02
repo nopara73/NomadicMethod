@@ -9,6 +9,7 @@ import { resolveReactionDrills } from "../reaction-drills.js";
 
 import {
   CURRENT_CATALOG_REVISION,
+  getWorkoutCatalog,
   MINIMUM_EXERCISES_PER_MUSCULAR_DEMAND_CATEGORY_PER_GROUP,
   MINIMUM_SESSION_MOVEMENTS_PER_ANATOMICAL_GROUP,
   getAnatomicalGroupVarietyInventory,
@@ -235,11 +236,11 @@ const catalog = JSON.parse(
   await readFile(path.join(outputRoot, "data", catalogOutputName), "utf8"),
 );
 
-if (!Array.isArray(catalog) || catalog.length !== 934) {
-  throw new Error(`Expected 934 exercises, found ${catalog?.length ?? "invalid data"}.`);
+if (!Array.isArray(catalog) || catalog.length !== 941) {
+  throw new Error(`Expected 941 exercises, found ${catalog?.length ?? "invalid data"}.`);
 }
 const reactionPlans = resolveReactionDrills(JSON.parse(reactionSource), catalog);
-if (reactionPlans.size !== 25) throw new Error('Expected twenty-five reviewed reaction protocols.');
+if (reactionPlans.size !== 32) throw new Error('Expected thirty-two reviewed reaction protocols.');
 for (const plan of reactionPlans.values()) {
   for (const action of plan.actions) {
     for (const [relative, expected] of [[action.video, action.videoSha256], [action.preview, action.previewSha256]]) {
@@ -252,25 +253,26 @@ for (const plan of reactionPlans.values()) {
   }
 }
 
-const anatomicalGroupInventory = getAnatomicalGroupVarietyInventory(catalog);
+const selectableCatalog = getWorkoutCatalog(catalog, CURRENT_CATALOG_REVISION);
+const anatomicalGroupInventory = getAnatomicalGroupVarietyInventory(selectableCatalog);
 const anatomicalGroupVarietyDeficiencies = anatomicalGroupInventory.filter(row => row.matchingExerciseCount < row.requiredExerciseCount);
 const pairwiseDeficiencies =
-  findWorkoutModifierPairCoverageDeficiencies(catalog);
+  findWorkoutModifierPairCoverageDeficiencies(selectableCatalog);
 const hardFloorCategoryDeficiencies =
-  findHardFloorCategoryCoverageDeficiencies(catalog);
+  findHardFloorCategoryCoverageDeficiencies(selectableCatalog);
 const muscularDemandDeficiencies =
-  findMuscularDemandCoverageDeficiencies(catalog);
+  findMuscularDemandCoverageDeficiencies(selectableCatalog);
 const materialityDeficiencies =
-  findWorkoutModifierMaterialityDeficiencies(catalog);
+  findWorkoutModifierMaterialityDeficiencies(selectableCatalog);
 const unacceptedMaterialityDeficiencies = materialityDeficiencies
   .filter((deficiency) => !isAcceptedMaterialityDeficiency(deficiency));
-const wallCatalogDeficiencies = findWallRequiredCatalogDeficiencies(catalog);
+const wallCatalogDeficiencies = findWallRequiredCatalogDeficiencies(selectableCatalog);
 const soleWallCatalogDeficiencies =
-  findSoleWallContactRequiredCatalogDeficiencies(catalog);
+  findSoleWallContactRequiredCatalogDeficiencies(selectableCatalog);
 const distinctLineupDeficiencies =
-  findWorkoutProfileLineupDeficiencies(catalog);
+  findWorkoutProfileLineupDeficiencies(selectableCatalog);
 const completeLineupDeficiencies =
-  findCompleteWorkoutProfileLineupDeficiencies(catalog);
+  findCompleteWorkoutProfileLineupDeficiencies(selectableCatalog);
 const integrityDeficitReport = JSON.parse(await readFile(
   path.join(
     repositoryRoot,

@@ -7652,6 +7652,62 @@
       "media": {
         "exercise_videos/exercise_1744.mp4": "4e36f9e1e8c804d154b499c5861bd0a8779eac7943e63ff5424bf60c8857cd32"
       }
+    },
+    {
+      "id": 1745,
+      "coverage": "WholeLoop",
+      "reason": "The exact human source 804 supplies a complete response. Both sides use the same complete repetition in opposite orientations, selected by the arrow cue.",
+      "media": {
+        "exercise_videos/exercise_1745.mp4": "4e36f9e1e8c804d154b499c5861bd0a8779eac7943e63ff5424bf60c8857cd32"
+      }
+    },
+    {
+      "id": 1746,
+      "coverage": "WholeLoop",
+      "reason": "The exact human source 144 supplies a complete response. Both sides use the same complete repetition in opposite orientations, selected by the arrow cue.",
+      "media": {
+        "exercise_videos/exercise_1746.mp4": "63c9c53efcaff43abff97ddb8afaaaf0c510f7d272b6e42708ba534401132084"
+      }
+    },
+    {
+      "id": 1747,
+      "coverage": "WholeLoop",
+      "reason": "The exact human source 266 supplies a complete response. Both sides use the same complete repetition in opposite orientations, selected by the arrow cue.",
+      "media": {
+        "exercise_videos/exercise_1747.mp4": "85026e117e7bc1a386c8fb3d86af8abf5cdee546c154e3ceabc2d0f0fd3cbbbc"
+      }
+    },
+    {
+      "id": 1748,
+      "coverage": "WholeLoop",
+      "reason": "The exact human source 295 supplies a complete response. Both sides use the same complete repetition in opposite orientations, selected by the arrow cue.",
+      "media": {
+        "exercise_videos/exercise_1748.mp4": "ff6b88e39ee9fc1704d26cca4e54e038fb63fcdd5f71a13ab6ebc50dc6d76ec9"
+      }
+    },
+    {
+      "id": 1749,
+      "coverage": "WholeLoop",
+      "reason": "The exact human source 612 supplies a complete response. Both sides use the same complete repetition in opposite orientations, selected by the arrow cue.",
+      "media": {
+        "exercise_videos/exercise_1749.mp4": "6c18cf19ad3de1e9d467bfb9a0a0441dff974727113f1bf8a7a2833a8bd73d68"
+      }
+    },
+    {
+      "id": 1750,
+      "coverage": "WholeLoop",
+      "reason": "The exact human source 21 supplies a complete response. Both sides use the same complete repetition in opposite orientations, selected by the arrow cue.",
+      "media": {
+        "exercise_videos/exercise_1750.mp4": "bf939ce63c66dc660888ee406ec9fca6d5b62e1f60f4bb38cff5c7a7705898d6"
+      }
+    },
+    {
+      "id": 1751,
+      "coverage": "WholeLoop",
+      "reason": "The exact human source 196 supplies a complete response. Both sides use the same complete repetition in opposite orientations, selected by the arrow cue.",
+      "media": {
+        "exercise_videos/exercise_1751.mp4": "46bbfa8a175a3fb8472230b2522dd0888a842d01e22f911e69e4011dd15cb004"
+      }
     }
   ],
   "reactionMedia": {
@@ -7690,6 +7746,13 @@
     "reaction_videos/trunk-1.mp4": "2ad9f5c51f3fca1ae12e8b741abad846d7cd7804fc6c4381b9384e4b45adce34",
     "reaction_videos/trunk-2.mp4": "26b5e4e36d3ae9bd45c5ce19fdb036bfe03858ef9828d82dfc75d889c09c99df",
     "reaction_videos/trunk-3.mp4": "94f76abdf6a46160b18e2ddbc05cd2358d1807a76ae5e56b42d7cf90a806f32a",
-    "reaction_videos/trunk-4.mp4": "68070e4a256f47651bf0bbe24f0f9740f111bf4e3c4d15c2d285376bd766a222"
+    "reaction_videos/trunk-4.mp4": "68070e4a256f47651bf0bbe24f0f9740f111bf4e3c4d15c2d285376bd766a222",
+    "reaction_videos/torso-twist.mp4": "fd7b797c3306fb31812d45f1bd306b049ae064b83a71a25c572a50506279fe94",
+    "reaction_videos/knee-lift.mp4": "9929f432ae89958d27741a74f5bfb2418323025f3d8566902ed485951ab774c3",
+    "reaction_videos/arm-raise.mp4": "aad1b50eb517dbe63b137caf7b0bd4435f3b63fd6f03945265d6e95608c2ad81",
+    "reaction_videos/heel-raise.mp4": "a6c46549c0897af978cb8147d172a62f7ce716ecb5db5109e8727533ac180aed",
+    "reaction_videos/lateral-leg-lift.mp4": "a1b5ca86d3c5c882d31e31b1ebffc25c83ddf5410de1dff0c153916b06bfc62e",
+    "reaction_videos/single-leg-hinge.mp4": "d0d81655f2af01960ce0f2451e879323981a1f92d2faeec4683f72872593b93a",
+    "reaction_videos/b-stance-squat.mp4": "df0f2ea006f7941b9eddc26fc89f732b83cb9136a6c60e4472c2622f2ab80a4e"
   }
 }

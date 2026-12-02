@@ -3,6 +3,7 @@
     # explicitly declare every support contact, including transitions.
     FeetOnly = @(
         1741, 1742, 1743, 1744,
+        1745, 1746, 1747, 1748, 1749, 1750, 1751,
         1737, 1738, 1739, 1740,
         1730, 1731, 1732, 1733,
         1727,

@@ -102,9 +102,10 @@ public sealed class CatalogInvariantTests
     public void BundledCatalogSatisfiesEligibilityAndWorkoutProfiles()
     {
         Exercise[] exercises = ReadIdentityCatalog();
-        Assert.Empty(WorkoutModifierPolicy.FindAnatomicalGroupVarietyDeficiencies(exercises));
+        var selectable = WorkoutCatalogPolicy.ForWorkout(exercises, CatalogMigrationRules.CurrentCatalogRevision);
+        Assert.Empty(WorkoutModifierPolicy.FindAnatomicalGroupVarietyDeficiencies(selectable));
         WorkoutModifierPairCoverageDeficiency[] pairwiseDeficiencies =
-            WorkoutModifierPolicy.FindPairwiseCoverageDeficiencies(exercises).ToArray();
+            WorkoutModifierPolicy.FindPairwiseCoverageDeficiencies(selectable).ToArray();
         Assert.Empty(pairwiseDeficiencies);
         Assert.Equal(
             5,
@@ -114,17 +115,17 @@ public sealed class CatalogInvariantTests
             WorkoutModifierPolicy.GetMinimumExercisesPerPairStatePerGroup(30));
         WorkoutHardFloorCategoryCoverageDeficiency[] hardFloorCategoryDeficiencies =
             WorkoutModifierPolicy
-                .FindHardFloorCategoryCoverageDeficiencies(exercises)
+                .FindHardFloorCategoryCoverageDeficiencies(selectable)
                 .ToArray();
         Assert.Empty(hardFloorCategoryDeficiencies);
-        Assert.Empty(WorkoutModifierPolicy.FindFloorCatalogDeficiencies(exercises));
-        Assert.Empty(WorkoutModifierPolicy.FindFloorAndWallCatalogDeficiencies(exercises));
-        Assert.Empty(WorkoutModifierPolicy.FindFloorAndLocomotionCatalogDeficiencies(exercises));
-        Assert.DoesNotContain(WorkoutModifierPolicy.FindMaterialityDeficiencies(exercises),
+        Assert.Empty(WorkoutModifierPolicy.FindFloorCatalogDeficiencies(selectable));
+        Assert.Empty(WorkoutModifierPolicy.FindFloorAndWallCatalogDeficiencies(selectable));
+        Assert.Empty(WorkoutModifierPolicy.FindFloorAndLocomotionCatalogDeficiencies(selectable));
+        Assert.DoesNotContain(WorkoutModifierPolicy.FindMaterialityDeficiencies(selectable),
             deficiency => !WorkoutModifierPolicy.IsAcceptedMaterialityDeficiency(deficiency));
         // Demand-category counts remain diagnostic inventories.
         WorkoutProfileCompletionDeficiency[] lineupDeficiencies =
-            WorkoutModifierPolicy.FindCompleteLineupDeficiencies(exercises).ToArray();
+            WorkoutModifierPolicy.FindCompleteLineupDeficiencies(selectable).ToArray();
         Assert.Empty(lineupDeficiencies);
         IReadOnlyDictionary<int, Exercise> exercisesById = exercises
             .ToDictionary(exercise => exercise.Id);
@@ -307,7 +308,7 @@ public sealed class CatalogInvariantTests
                 !wallRequired.GetBoolean());
         });
         Assert.Equal(244, exercises.Count(exercise => exercise.MuscularDemand == 0));
-        Assert.Equal(437, exercises.Count(exercise => exercise.MuscularDemand == 1));
+        Assert.Equal(444, exercises.Count(exercise => exercise.MuscularDemand == 1));
         Assert.Equal(253, exercises.Count(exercise => exercise.MuscularDemand == 2));
         foreach (int level in Enumerable.Range(1, 5))
         {
@@ -550,7 +551,7 @@ public sealed class CatalogInvariantTests
             [256] = [256, 845, 958, 1735, 1736],
             [262] = [262, 507],
             [264] = [264, 275],
-            [266] = [266, 301, 1621, 1622, 1623, 1624, 1625],
+            [266] = [266, 301, 1621, 1622, 1623, 1624, 1625, 1747],
             [270] = [270, 677],
             [277] = [261, 277],
             [278] = [278, 326, 1602, 1603, 1604, 1605],
@@ -573,7 +574,11 @@ public sealed class CatalogInvariantTests
             [712] = [712, 1012, 1739],
             [740] = [740, 1738],
             [784] = [784, 1740],
-            [804] = [804, 1744],
+            [804] = [804, 1744, 1745],
+            [21] = [21, 1750],
+            [196] = [196, 1751],
+            [295] = [295, 1748],
+            [612] = [612, 1749],
             [1522] = [1522, 1734],
             [1010] = [1010, 1018],
             [1026] = [1026, 1027],
@@ -590,7 +595,7 @@ public sealed class CatalogInvariantTests
             [1177] = [1176, 1177],
             [1154] = [1154, 1223],
             [1187] = [1187, 1193],
-            [144] = [144, 1612, 1613, 1614, 1615],
+            [144] = [144, 1612, 1613, 1614, 1615, 1746],
 
             [180] = [180, 534, 1632, 1633, 1634, 1635],
             [1516] = [1516, 1642, 1643, 1644, 1645],
@@ -665,7 +670,7 @@ public sealed class CatalogInvariantTests
             exercise.InsectCompatibility == ExerciseInsectCompatibility.Unreviewed);
         Assert.DoesNotContain(exercises, exercise =>
             exercise.HardFloorCompatibility == ExerciseHardFloorCompatibility.Unreviewed);
-        Assert.Equal(441, exercises.Count(exercise =>
+        Assert.Equal(448, exercises.Count(exercise =>
             exercise.HardFloorCompatibility == ExerciseHardFloorCompatibility.Compatible));
         Assert.Equal(493, exercises.Count(exercise =>
             exercise.HardFloorCompatibility == ExerciseHardFloorCompatibility.Incompatible));
@@ -745,7 +750,7 @@ public sealed class CatalogInvariantTests
                         ExerciseUpperBodyClothingRequirement.BareUpperBodyRequired)
                 .Select(exercise => exercise.Id)
                 .ToHashSet());
-        Assert.Equal(810, exercises.Count(exercise =>
+        Assert.Equal(817, exercises.Count(exercise =>
             exercise.UpperBodyClothingRequirement == ExerciseUpperBodyClothingRequirement.Agnostic));
         Assert.DoesNotContain(exercises, exercise =>
             exercise.ShyCompatibility == ExerciseShyCompatibility.Unreviewed);
@@ -776,7 +781,7 @@ public sealed class CatalogInvariantTests
                         ExerciseShyCompatibility.Incompatible)
                 .Select(exercise => exercise.Id)
                 .ToHashSet());
-        Assert.Equal(717, exercises.Count(exercise =>
+        Assert.Equal(724, exercises.Count(exercise =>
             exercise.ShyCompatibility == ExerciseShyCompatibility.Compatible));
         Assert.All(
             new[] { 56, 185, 377, 379, 401, 403, 557 },
@@ -864,9 +869,9 @@ public sealed class CatalogInvariantTests
             exercises.Single(exercise => exercise.Id == 265).MirrorRelationship);
         Assert.DoesNotContain(exercises, exercise =>
             exercise.MirrorRelationship == ExerciseMirrorRelationship.Unreviewed);
-        Assert.Equal(99, exercises.Count(exercise =>
+        Assert.Equal(100, exercises.Count(exercise =>
             exercise.MirrorRelationship == ExerciseMirrorRelationship.BenefitsGreatly));
-        Assert.Equal(835, exercises.Count(exercise =>
+        Assert.Equal(841, exercises.Count(exercise =>
             exercise.MirrorRelationship == ExerciseMirrorRelationship.Agnostic));
         Assert.Equal(0, exercises.Count(exercise =>
             exercise.MirrorRelationship == ExerciseMirrorRelationship.MirrorOnly));
@@ -879,10 +884,10 @@ public sealed class CatalogInvariantTests
         Assert.Equal(40, exercises.Count(exercise =>
             exercise.MirrorRelationship == ExerciseMirrorRelationship.BenefitsGreatly &&
             exercise.MinimumMirrorCoverage == ExerciseMirrorCoverage.UpperBody));
-        Assert.Equal(59, exercises.Count(exercise =>
+        Assert.Equal(60, exercises.Count(exercise =>
             exercise.MirrorRelationship == ExerciseMirrorRelationship.BenefitsGreatly &&
             exercise.MinimumMirrorCoverage == ExerciseMirrorCoverage.FullBody));
-        Assert.Equal(835, exercises.Count(exercise =>
+        Assert.Equal(841, exercises.Count(exercise =>
             exercise.MirrorRelationship == ExerciseMirrorRelationship.Agnostic &&
             exercise.MinimumMirrorCoverage == ExerciseMirrorCoverage.None));
         Assert.DoesNotContain(exercises, exercise => exercise.Id == 90);
@@ -1209,7 +1214,7 @@ public sealed class CatalogInvariantTests
         });
         Dictionary<int, int> expectedSequenceBlockDistribution = new()
         {
-            [1] = 484,
+            [1] = 491,
             [2] = 371,
             [3] = 12,
             [4] = 26,

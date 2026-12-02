@@ -549,6 +549,237 @@
           "previewSha256": "39fe5f1329ce87944780e0c299b931facb36e286d97e445e8f9977bad4c5d24a"
         }
       ]
+    },
+    {
+      "id": "torso-twist",
+      "actions": [
+        {
+          "label": "Left",
+          "mirror": false,
+          "sourceId": 804,
+          "sourceStartSeconds": 0,
+          "durationSeconds": 1.5,
+          "previewSeconds": 0.8,
+          "startSeconds": 0,
+          "preview": "reaction_previews/torso-twist.png",
+          "video": "reaction_videos/torso-twist.mp4",
+          "sourceVideoSha256": "8948beba3e8f503f1d984fdb24fb732368b16268ce7b9e7dd01405f040d21449",
+          "videoSha256": "fd7b797c3306fb31812d45f1bd306b049ae064b83a71a25c572a50506279fe94",
+          "previewSha256": "3365f7e27819b2092c3458417efd3f608bc6a6b49dd9e4c9879a00c3b0e649c8"
+        },
+        {
+          "label": "Right",
+          "mirror": true,
+          "sourceId": 804,
+          "sourceStartSeconds": 0,
+          "durationSeconds": 1.5,
+          "previewSeconds": 0.8,
+          "startSeconds": 0,
+          "preview": "reaction_previews/torso-twist.png",
+          "video": "reaction_videos/torso-twist.mp4",
+          "sourceVideoSha256": "8948beba3e8f503f1d984fdb24fb732368b16268ce7b9e7dd01405f040d21449",
+          "videoSha256": "fd7b797c3306fb31812d45f1bd306b049ae064b83a71a25c572a50506279fe94",
+          "previewSha256": "3365f7e27819b2092c3458417efd3f608bc6a6b49dd9e4c9879a00c3b0e649c8"
+        }
+      ]
+    },
+    {
+      "id": "knee-lift",
+      "actions": [
+        {
+          "label": "Left",
+          "mirror": false,
+          "sourceId": 144,
+          "sourceStartSeconds": 0,
+          "durationSeconds": 3.65,
+          "previewSeconds": 1.65,
+          "startSeconds": 0,
+          "preview": "reaction_previews/knee-lift.png",
+          "video": "reaction_videos/knee-lift.mp4",
+          "sourceVideoSha256": "5794fbf13744d509b9b27f3bcef2d5d09e62269719efba6df99840246092f69b",
+          "videoSha256": "9929f432ae89958d27741a74f5bfb2418323025f3d8566902ed485951ab774c3",
+          "previewSha256": "c31339c5194be123bcc612f8315649151d0bd6d0d2eda23870f559fd87580bdd"
+        },
+        {
+          "label": "Right",
+          "mirror": true,
+          "sourceId": 144,
+          "sourceStartSeconds": 0,
+          "durationSeconds": 3.65,
+          "previewSeconds": 1.65,
+          "startSeconds": 0,
+          "preview": "reaction_previews/knee-lift.png",
+          "video": "reaction_videos/knee-lift.mp4",
+          "sourceVideoSha256": "5794fbf13744d509b9b27f3bcef2d5d09e62269719efba6df99840246092f69b",
+          "videoSha256": "9929f432ae89958d27741a74f5bfb2418323025f3d8566902ed485951ab774c3",
+          "previewSha256": "c31339c5194be123bcc612f8315649151d0bd6d0d2eda23870f559fd87580bdd"
+        }
+      ]
+    },
+    {
+      "id": "arm-raise",
+      "actions": [
+        {
+          "label": "Left",
+          "mirror": true,
+          "sourceId": 266,
+          "sourceStartSeconds": 0,
+          "durationSeconds": 1.4,
+          "previewSeconds": 0.75,
+          "startSeconds": 0,
+          "preview": "reaction_previews/arm-raise.png",
+          "video": "reaction_videos/arm-raise.mp4",
+          "sourceVideoSha256": "06a5d56754050d84018c98ad5ddd087cab427f48f07ae52e89458f17f4e9ce5c",
+          "videoSha256": "aad1b50eb517dbe63b137caf7b0bd4435f3b63fd6f03945265d6e95608c2ad81",
+          "previewSha256": "227f1d44fb917e63268193c31a9d8031e859b60ede8dd2c73754243140ea095b"
+        },
+        {
+          "label": "Right",
+          "mirror": false,
+          "sourceId": 266,
+          "sourceStartSeconds": 0,
+          "durationSeconds": 1.4,
+          "previewSeconds": 0.75,
+          "startSeconds": 0,
+          "preview": "reaction_previews/arm-raise.png",
+          "video": "reaction_videos/arm-raise.mp4",
+          "sourceVideoSha256": "06a5d56754050d84018c98ad5ddd087cab427f48f07ae52e89458f17f4e9ce5c",
+          "videoSha256": "aad1b50eb517dbe63b137caf7b0bd4435f3b63fd6f03945265d6e95608c2ad81",
+          "previewSha256": "227f1d44fb917e63268193c31a9d8031e859b60ede8dd2c73754243140ea095b"
+        }
+      ]
+    },
+    {
+      "id": "heel-raise",
+      "actions": [
+        {
+          "label": "Left",
+          "mirror": false,
+          "sourceId": 295,
+          "sourceStartSeconds": 0,
+          "durationSeconds": 0.7,
+          "previewSeconds": 0.3,
+          "startSeconds": 0,
+          "preview": "reaction_previews/heel-raise.png",
+          "video": "reaction_videos/heel-raise.mp4",
+          "sourceVideoSha256": "dc8a8f87644b571a17538cbff5799a394e5696f41e982ed338e9184f4e0a6f0b",
+          "videoSha256": "a6c46549c0897af978cb8147d172a62f7ce716ecb5db5109e8727533ac180aed",
+          "previewSha256": "180a45d321a914af2404e26b78f1309cd82360b297548c89bdcbfa3494689ab2"
+        },
+        {
+          "label": "Right",
+          "mirror": true,
+          "sourceId": 295,
+          "sourceStartSeconds": 0,
+          "durationSeconds": 0.7,
+          "previewSeconds": 0.3,
+          "startSeconds": 0,
+          "preview": "reaction_previews/heel-raise.png",
+          "video": "reaction_videos/heel-raise.mp4",
+          "sourceVideoSha256": "dc8a8f87644b571a17538cbff5799a394e5696f41e982ed338e9184f4e0a6f0b",
+          "videoSha256": "a6c46549c0897af978cb8147d172a62f7ce716ecb5db5109e8727533ac180aed",
+          "previewSha256": "180a45d321a914af2404e26b78f1309cd82360b297548c89bdcbfa3494689ab2"
+        }
+      ]
+    },
+    {
+      "id": "lateral-leg-lift",
+      "actions": [
+        {
+          "label": "Left",
+          "mirror": true,
+          "sourceId": 612,
+          "sourceStartSeconds": 0,
+          "durationSeconds": 3.05,
+          "previewSeconds": 1.55,
+          "startSeconds": 0,
+          "preview": "reaction_previews/lateral-leg-lift.png",
+          "video": "reaction_videos/lateral-leg-lift.mp4",
+          "sourceVideoSha256": "d398b65fa7153f402acef92b0fec09005771808ecd9ce0a7a533b9146d1b4794",
+          "videoSha256": "a1b5ca86d3c5c882d31e31b1ebffc25c83ddf5410de1dff0c153916b06bfc62e",
+          "previewSha256": "8ac47cc0865ba5afc6beb7fb52a32d76b96e297e7e057df68438cf9cfd72424c"
+        },
+        {
+          "label": "Right",
+          "mirror": false,
+          "sourceId": 612,
+          "sourceStartSeconds": 0,
+          "durationSeconds": 3.05,
+          "previewSeconds": 1.55,
+          "startSeconds": 0,
+          "preview": "reaction_previews/lateral-leg-lift.png",
+          "video": "reaction_videos/lateral-leg-lift.mp4",
+          "sourceVideoSha256": "d398b65fa7153f402acef92b0fec09005771808ecd9ce0a7a533b9146d1b4794",
+          "videoSha256": "a1b5ca86d3c5c882d31e31b1ebffc25c83ddf5410de1dff0c153916b06bfc62e",
+          "previewSha256": "8ac47cc0865ba5afc6beb7fb52a32d76b96e297e7e057df68438cf9cfd72424c"
+        }
+      ]
+    },
+    {
+      "id": "single-leg-hinge",
+      "actions": [
+        {
+          "label": "Left",
+          "mirror": false,
+          "sourceId": 21,
+          "sourceStartSeconds": 0,
+          "durationSeconds": 3.4,
+          "previewSeconds": 1.65,
+          "startSeconds": 0,
+          "preview": "reaction_previews/single-leg-hinge.png",
+          "video": "reaction_videos/single-leg-hinge.mp4",
+          "sourceVideoSha256": "f28a479b515df7335aaa229784902e7ec33b95f83e35b443bbb7599dfb754142",
+          "videoSha256": "d0d81655f2af01960ce0f2451e879323981a1f92d2faeec4683f72872593b93a",
+          "previewSha256": "1091af75f5a2e699bb41c03df82a2bf565f31f6cf12a629d9807c0928eaea297"
+        },
+        {
+          "label": "Right",
+          "mirror": true,
+          "sourceId": 21,
+          "sourceStartSeconds": 0,
+          "durationSeconds": 3.4,
+          "previewSeconds": 1.65,
+          "startSeconds": 0,
+          "preview": "reaction_previews/single-leg-hinge.png",
+          "video": "reaction_videos/single-leg-hinge.mp4",
+          "sourceVideoSha256": "f28a479b515df7335aaa229784902e7ec33b95f83e35b443bbb7599dfb754142",
+          "videoSha256": "d0d81655f2af01960ce0f2451e879323981a1f92d2faeec4683f72872593b93a",
+          "previewSha256": "1091af75f5a2e699bb41c03df82a2bf565f31f6cf12a629d9807c0928eaea297"
+        }
+      ]
+    },
+    {
+      "id": "b-stance-squat",
+      "actions": [
+        {
+          "label": "Left",
+          "mirror": true,
+          "sourceId": 196,
+          "sourceStartSeconds": 0,
+          "durationSeconds": 2.5,
+          "previewSeconds": 1.3,
+          "startSeconds": 0,
+          "preview": "reaction_previews/b-stance-squat.png",
+          "video": "reaction_videos/b-stance-squat.mp4",
+          "sourceVideoSha256": "e3d1005ecde773324ee0f9ec4ae1ba6c55e709c03a629caec4e913f45406574b",
+          "videoSha256": "df0f2ea006f7941b9eddc26fc89f732b83cb9136a6c60e4472c2622f2ab80a4e",
+          "previewSha256": "4f39471dadb770b0dbfa91affc98cff5c95d60c7ac3c00615d6172c22d5068d5"
+        },
+        {
+          "label": "Right",
+          "mirror": false,
+          "sourceId": 196,
+          "sourceStartSeconds": 0,
+          "durationSeconds": 2.5,
+          "previewSeconds": 1.3,
+          "startSeconds": 0,
+          "preview": "reaction_previews/b-stance-squat.png",
+          "video": "reaction_videos/b-stance-squat.mp4",
+          "sourceVideoSha256": "e3d1005ecde773324ee0f9ec4ae1ba6c55e709c03a629caec4e913f45406574b",
+          "videoSha256": "df0f2ea006f7941b9eddc26fc89f732b83cb9136a6c60e4472c2622f2ab80a4e",
+          "previewSha256": "4f39471dadb770b0dbfa91affc98cff5c95d60c7ac3c00615d6172c22d5068d5"
+        }
+      ]
     }
   ],
   "plans": [
@@ -676,6 +907,41 @@
       "exerciseId": 1744,
       "familyId": "trunk",
       "protocol": "ContextChoice"
+    },
+    {
+      "exerciseId": 1745,
+      "familyId": "torso-twist",
+      "protocol": "DirectionalContext"
+    },
+    {
+      "exerciseId": 1746,
+      "familyId": "knee-lift",
+      "protocol": "DirectionalContext"
+    },
+    {
+      "exerciseId": 1747,
+      "familyId": "arm-raise",
+      "protocol": "DirectionalContext"
+    },
+    {
+      "exerciseId": 1748,
+      "familyId": "heel-raise",
+      "protocol": "DirectionalContext"
+    },
+    {
+      "exerciseId": 1749,
+      "familyId": "lateral-leg-lift",
+      "protocol": "DirectionalContext"
+    },
+    {
+      "exerciseId": 1750,
+      "familyId": "single-leg-hinge",
+      "protocol": "DirectionalContext"
+    },
+    {
+      "exerciseId": 1751,
+      "familyId": "b-stance-squat",
+      "protocol": "DirectionalContext"
     }
   ]
 }

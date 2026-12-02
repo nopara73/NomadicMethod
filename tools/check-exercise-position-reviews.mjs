@@ -51,7 +51,7 @@ export async function checkFixedPositionReviews(assetsRoot = assets) {
   }
   assert.deepEqual(findPositionCoverageDeficiencies(catalog, review.exercises), [], "Fixed positions need complete opposite blocks");
   const reaction = JSON.parse(await readFile(path.join(assets, "reaction_drills.json"), "utf8"));
-  const responseFiles = reaction.families.flatMap(f=>f.actions.map(a=>a.video));
+  const responseFiles = [...new Set(reaction.families.flatMap(family => family.actions.map(action => action.video)))];
   assert.deepEqual(Object.keys(review.reactionMedia), responseFiles);
   for (const file of responseFiles) mediaChecks.push([assets, file, review.reactionMedia[file], `Reaction pose review is stale: ${file}`]);
   await mapConcurrent(mediaChecks, 8, async ([directory, file, expected, message]) =>

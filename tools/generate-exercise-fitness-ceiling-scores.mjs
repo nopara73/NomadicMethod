@@ -4,6 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { resolveReactionDrills } from '../web/reaction-drills.js';
+import { getWorkoutCatalog } from '../web/workout.js';
 import { calculateFavouriteFitnessProfile, parseFitnessRatings } from '../web/fitness-profile.js';
 
 export const dimensions = Object.freeze([
@@ -89,7 +90,7 @@ export function buildAudit(catalog, assessment, { catalogRevision, catalogSha256
       }
       const protocol = reactionProtocols.get(id)?.protocol;
       const reactionSupport = protocol
-        ? ({ Initiation: [1], StopOnly: [2], TwoChoice: [1,3], FourChoice: [1,3,4], ContextChoice: [1,3,4,5] })[protocol]
+        ? ({ Initiation: [1], StopOnly: [2], TwoChoice: [1,3], FourChoice: [1,3,4], ContextChoice: [1,3,4,5], DirectionalContext: [1,3,4,5] })[protocol]
         : exercise.reactionCueLevel > 0 ? [1,2] : [];
       if (profile.trainingCharacteristics.reactionTime &&
           (!reactionSupport || profile.levels.reactionTime.some(level => !reactionSupport.includes(level)) ||
@@ -121,6 +122,8 @@ export function buildAudit(catalog, assessment, { catalogRevision, catalogSha256
     throw new Error(`Missing explicit assessments: ${missing.map(exercise => exercise.id).join(', ')}.`);
   }
   const rows = [...assigned.values()].sort((a, b) => a.id - b.id);
+  const selectableIds = new Set(getWorkoutCatalog(catalog, catalogRevision).map(exercise => exercise.id));
+  const selectableRows = rows.filter(row => selectableIds.has(row.id));
   // Training-set coverage and usable heart-derived evidence are different.
   // Use the product calculation so this diagnostic cannot silently count ranges.
   const ratings = parseFitnessRatings(JSON.parse(renderRuntimeRatings(rows)));
@@ -139,7 +142,7 @@ export function buildAudit(catalog, assessment, { catalogRevision, catalogSha256
   };
   const coverage = Object.fromEntries(dimensions.map(dimension => [dimension,
     Object.fromEntries([1, 2, 3, 4, 5].map(level => {
-      const matching = rows.filter(row => row.trainingCharacteristics[dimension] && row[dimension].includes(level));
+      const matching = selectableRows.filter(row => row.trainingCharacteristics[dimension] && row[dimension].includes(level));
       const sessionMovementIds = [...new Set(matching.map(row => row.sessionMovementId))]
         .sort((a, b) => a - b);
       return [level, {
