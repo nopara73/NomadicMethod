@@ -1,12 +1,17 @@
-import { isDirectionalReaction } from './reaction-drills.js';
+import { hasTargetChoice, isContinuousTargetChoice, isDirectionalReaction, isTargetChoice, usesSameMovement } from './reaction-drills.js';
 
 // Prepare every real response before starting. The correct demonstration only
 // appears after the decision window; cards preview complete actions in Ready.
 export class ReactionDrillView {
-  constructor(host, plan, assetUrl, onReady, onError) {
+  constructor(host, plan, assetUrl, onReady, onError, onFrame) {
     Object.assign(this, { plan, onReady, onError, ready: false, disposed: false,
       failed: false, mirrored: false, activeIndex: -1, previewEnabled: false, previewIndex: 0 });
-    this.directional = isDirectionalReaction(plan);
+    this.directional = usesSameMovement(plan);
+    this.continuous = isContinuousTargetChoice(plan);
+    this.onFrame = onFrame;
+    this.frameRequest = null;
+    this.loopMirrored = false;
+    this.waitingSince = null;
     this.prepared = plan.actions.map(() => false);
     this.imagesPrepared = this.directional ? [] : plan.actions.map(() => false);
     this.images = [];
@@ -17,8 +22,10 @@ export class ReactionDrillView {
     this.buttons = [];
     this.root = document.createElement('div');
     this.root.className = this.directional ? 'reaction-drill directional' : 'reaction-drill';
+    this.root.classList.toggle('continuous', this.continuous);
     this.context = document.createElement('div');
     this.context.className = 'reaction-drill-context';
+    this.context.hidden = this.continuous;
     this.stage = document.createElement('div');
     this.stage.className = 'reaction-drill-stage';
     this.cue = document.createElement('div');
@@ -57,20 +64,41 @@ export class ReactionDrillView {
         this.checkReady();
       };
       video.onloadedmetadata = () => {
-        if (action.durationSeconds > video.duration + 0.1) this.fail();
+        if (action.durationSeconds > video.duration + 0.1 ||
+            (this.continuous && Math.abs(action.durationSeconds - video.duration) > 0.1)) this.fail();
       };
       video.oncanplay = prepared;
       video.onseeked = prepared;
       video.onerror = () => this.fail();
       // Looping a Ready preview can briefly seek while it restarts. No work is
       // being timed there. A stalled response during a trial still fails closed.
-      video.onwaiting = () => { if (!this.previewEnabled && !video.paused) this.fail(); };
+      video.onwaiting = () => {
+        if (this.previewEnabled || video.paused) return;
+        if (this.continuous) this.waitingSince ??= performance.now();
+        else this.fail();
+      };
+      video.onplaying = () => { this.waitingSince = null; };
       this.stage.append(video);
       this.loadVideo(video, assetUrl(action.video));
       return video;
     });
     this.stage.append(this.cue);
-    this.root.append(this.context, this.stage);
+    if (hasTargetChoice(plan)) {
+      this.cue.classList.add('visually-hidden');
+      this.target = document.createElement('div');
+      this.target.className = plan.verticalTarget ? 'reaction-target vertical' : 'reaction-target';
+      this.target.setAttribute('aria-hidden', 'true');
+      this.dots = Array.from({length: 2}, () => {
+        const dot = document.createElement('span');
+        dot.className = 'reaction-target-dot';
+        this.target.append(dot);
+        return dot;
+      });
+      if (!this.continuous) this.stage.append(this.target);
+    }
+    this.root.append(this.context);
+    if (this.continuous) this.root.append(this.target);
+    this.root.append(this.stage);
     if (!this.directional) this.root.append(cards);
     host.append(this.root);
     this.setMirror(false);
@@ -125,7 +153,7 @@ export class ReactionDrillView {
   setMirror(mirrored) {
     this.mirrored = mirrored;
     this.plan.actions.forEach((action, index) => {
-      const transform = mirrored !== action.mirror ? 'scaleX(-1)' : '';
+      const transform = mirrored !== (action.mirror !== this.loopMirrored) ? 'scaleX(-1)' : '';
       this.videos[index].style.transform = transform;
       if (this.images[index]) this.images[index].style.transform = transform;
     });
@@ -150,13 +178,20 @@ export class ReactionDrillView {
       else video.pause();
     });
     this.cue.hidden = true;
+    if (this.target) this.target.hidden = true;
   }
 
   render(drill) {
+    if (this.continuous) {
+      this.renderContinuous(drill);
+      return;
+    }
     if (this.previewEnabled) this.setPreviewEnabled(false);
     this.buttons.forEach(button => { button.disabled = true; });
     const reverse = drill?.reverse === true;
-    if (this.directional) {
+    if (isTargetChoice(this.plan)) {
+      this.context.textContent = this.plan.instruction;
+    } else if (isDirectionalReaction(this.plan)) {
       this.context.textContent = drill?.followOutside ? 'Follow the outer arrows' : 'Follow the middle arrow';
     } else {
       this.context.textContent = this.plan.protocol === 'StopOnly' ? '3 · 2 · 1 → action; STOP → stay'
@@ -183,15 +218,81 @@ export class ReactionDrillView {
     this.cue.textContent = drill?.getCue(this.mirrored) ?? 'Ready';
     this.cue.classList.toggle('number', ['Prompt', 'Countdown'].includes(drill?.phase));
     this.cue.classList.toggle('stop', drill?.phase === 'Stop');
+    this.renderTarget(drill, active >= 0);
+  }
+
+  renderTarget(drill, hidden) {
+    if (!this.target) return;
+    const columns = drill?.getTargetColumns(this.mirrored) ?? [1, 1];
+    const activeDot = drill?.cuedTargetIndex ?? -1;
+    const prompt = drill?.phase === 'Prompt';
+    this.target.hidden = hidden || drill?.phase === 'Complete';
+    this.dots.forEach((dot, index) => {
+      dot.style.gridRow = index + 1;
+      dot.style.gridColumn = columns[index] + 1;
+      dot.classList.toggle('selected', index === activeDot);
+      dot.classList.toggle('move', index === activeDot && prompt);
+    });
+  }
+
+  renderContinuous(drill) {
+    const video = this.videos[0];
+    video.classList.add('show');
+    this.cue.textContent = drill?.getCue(this.mirrored) ?? '';
+    this.renderTarget(drill, !drill);
+    if (!drill || !this.ready || this.disposed) return;
+    const start = this.activeIndex < 0 || this.previewEnabled;
+    this.previewEnabled = false;
+    this.activeIndex = 0;
+    this.loopMirrored = drill.loopMirrored;
+    this.setMirror(this.mirrored);
+    video.loop = true;
+    if (start) this.play(video);
+    this.watchFrame();
+  }
+
+  watchFrame() {
+    if (this.frameRequest !== null || this.disposed || this.activeIndex !== 0 ||
+        this.previewEnabled || !this.onFrame) return;
+    const video = this.videos[0];
+    const callback = (now, metadata) => {
+      this.frameRequest = null;
+      if (this.disposed || this.activeIndex !== 0 || this.previewEnabled) return;
+      if (metadata) this.waitingSince = null;
+      this.onFrame(Math.floor((metadata?.mediaTime ?? video.currentTime) * 1000),
+        Math.round(video.duration * 1000));
+      this.watchFrame();
+    };
+    this.frameRequest = video.requestVideoFrameCallback
+      ? video.requestVideoFrameCallback(callback) : requestAnimationFrame(callback);
+  }
+
+  stopWatchingFrames() {
+    if (this.frameRequest === null) return;
+    const video = this.videos[0];
+    if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(this.frameRequest);
+    else cancelAnimationFrame(this.frameRequest);
+    this.frameRequest = null;
   }
 
   freeze() {
+    this.stopWatchingFrames();
+    if (this.continuous) {
+      this.waitingSince = null;
+      this.activeIndex = -1;
+      this.renderTarget(null, true);
+    }
     this.previewEnabled = false;
     this.buttons.forEach(button => { button.disabled = true; });
     this.videos.forEach(video => video.pause());
   }
 
   reset(render = true) {
+    if (this.continuous) {
+      this.freeze();
+      if (render) this.renderContinuous(null);
+      return;
+    }
     this.activeIndex = -1;
     this.previewEnabled = false;
     this.videos.forEach((video, index) => {
@@ -209,6 +310,7 @@ export class ReactionDrillView {
 
   dispose() {
     this.disposed = true;
+    this.stopWatchingFrames();
     this.downloads.abort();
     this.videos.forEach(video => {
       video.pause();

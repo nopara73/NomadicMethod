@@ -972,4 +972,11 @@
     1749 = @{ Primary = 'HipAbductors'; Secondary = @() }
     1750 = @{ Primary = 'PosteriorThighAndKneeFlexors'; Secondary = @('GlutealExtensors', 'SpinalExtensors') }
     1751 = @{ Primary = 'MedialAndDeepKneeExtensors'; Secondary = @('LateralKneeExtensors', 'GlutealExtensors') }
+    1752 = @{ Primary = 'AbdominalWall'; Secondary = @() }
+    1753 = @{ Primary = 'HipFlexors'; Secondary = @() }
+    1756 = @{ Primary = 'AbdominalWall'; Secondary = @() }
+    1754 = @{ Primary = 'HipAbductors'; Secondary = @() }
+    1755 = @{ Primary = 'MedialAndDeepKneeExtensors'; Secondary = @('LateralKneeExtensors', 'GlutealExtensors') }
+    1757 = @{ Primary = 'SpinalExtensors'; Secondary = @('PosteriorThighAndKneeFlexors') }
+    1758 = @{ Primary = 'MedialAndDeepKneeExtensors'; Secondary = @('LateralKneeExtensors', 'GlutealExtensors', 'MajorHipAdductors') }
 }

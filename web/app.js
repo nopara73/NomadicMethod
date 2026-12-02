@@ -2,7 +2,7 @@ import { ExerciseFeedbackView } from "./exercise-feedback.js";
 import { WORKOUT_VARIETY_UNAVAILABLE_MESSAGE } from "./workout-variety.js";
 import { FitnessProfileView, inspectFitnessProfile, parseFitnessRatings, serializeFitnessRatings, FITNESS_EVIDENCE_VERSION, FITNESS_UNAVAILABLE_MESSAGE } from "./fitness-profile.js";
 import { renderCompletionProfile } from "./completion-profile.js";
-import { isDirectionalReaction, resolveReactionDrills, ReactionDrill } from "./reaction-drills.js";
+import { isContinuousTargetChoice, isDirectionalReaction, isTargetChoice, resolveReactionDrills, ReactionDrill } from "./reaction-drills.js";
 import { ReactionDrillView } from "./reaction-drill-view.js";
 import {
   DEFAULT_WORKOUT_MODIFIERS,
@@ -13,6 +13,7 @@ import {
   ELEVATION_EQUIPMENT,
   LOCOMOTION_SPACE,
   REST_DURATION_MS,
+  STANDALONE_EXERCISE_ADMISSION_REVISION,
   SUPPORTED_MINUTES,
   normalizeMinutes,
   WORKOUT_MODIFIERS,
@@ -1652,7 +1653,7 @@ function loadExerciseMedia(
   previewingUpcomingSequenceBlock = isUpcomingSequencePreview;
 
   const generation = ++mediaGeneration;
-  const drillPlan = reactionDrillPlans.get(exercise.id);
+  const drillPlan = getActiveReactionPlan(exercise.id);
   clearMediaRecoveryTimer();
   mediaReady = false;
   elements.startMovement.disabled = true;
@@ -1669,7 +1670,14 @@ function loadExerciseMedia(
     elements.video.hidden = true;
     reactionDrillView = new ReactionDrillView(elements.mediaCard, drillPlan, assetUrl,
       () => { if (generation === mediaGeneration) markMediaReady(generation); },
-      () => { if (generation === mediaGeneration) showMediaError(generation); });
+      () => { if (generation === mediaGeneration) showMediaError(generation); },
+      (position, duration) => {
+        if (generation !== mediaGeneration || document.hidden || !movementRunning ||
+            lastMovementPhase !== "Continuous" || !reactionDrill) return;
+        if (reactionDrill.advanceLoop(position, duration, Math.max(0, movementEndsAt - performance.now()))) {
+          reactionDrillView?.render(reactionDrill);
+        }
+      });
     setMediaMirrored(group.mirrorSequenceMedia === true);
     return;
   }
@@ -1946,9 +1954,13 @@ function applyMovementPhase(phase) {
   setFullPhaseSurface("move");
   restartMediaForPhase();
 
-  const drillPlan = reactionDrillPlans.get(currentExercise.id);
+  const drillPlan = getActiveReactionPlan(currentExercise.id);
   elements.status.textContent = drillPlan
-    ? (isDirectionalReaction(drillPlan)
+    ? (isContinuousTargetChoice(drillPlan)
+      ? "Keep moving. Green chooses the first side of the next pair."
+      : isTargetChoice(drillPlan)
+      ? "Start moving in the direction of the solid dot. 45 seconds."
+      : isDirectionalReaction(drillPlan)
       ? "Follow the arrow. Complete one repetition, then reset. 45 seconds."
       : "Match the number. Complete the action, then reset. 45 seconds.")
     : isCurrentReactionCueEnabled()
@@ -1970,12 +1982,25 @@ function restartMediaForPhase() {
   }
 
   elements.holdFrame.hidden = true;
+  if (reactionDrillView?.continuous) {
+    elements.video.hidden = true;
+    playVideo();
+    startReactionCue();
+    return;
+  }
   elements.video.hidden = false;
   elements.video.loop =
     mediaExercise.mode !== "Hold";
   prepareSequenceMediaSegment(true);
   playVideo();
   startReactionCue();
+}
+
+function getActiveReactionPlan(exerciseId) {
+  const plan = reactionDrillPlans.get(exerciseId);
+  const revision = session?.state.activeCatalogRevision ?? 0;
+  return plan && (!isContinuousTargetChoice(plan) || revision === 0 ||
+    revision >= STANDALONE_EXERCISE_ADMISSION_REVISION) ? plan : null;
 }
 
 function isCurrentReactionCueEnabled() {
@@ -2002,12 +2027,22 @@ function startReactionCue(now = performance.now()) {
 }
 
 function updateReactionCue(now = performance.now()) {
-  const plan = reactionDrillPlans.get(currentExercise?.id);
+  const plan = getActiveReactionPlan(currentExercise?.id);
   if (plan) {
     elements.reactionCue.hidden = true;
     if (!movementRunning || lastMovementPhase !== "Continuous") {
       reactionDrill = null;
       reactionDrillView?.reset();
+      return;
+    }
+    if (isContinuousTargetChoice(plan)) {
+      if (!reactionDrill && reactionDrillView?.ready) {
+        reactionDrill = new ReactionDrill(plan, Math.random, reactionDrillView.loopMirrored);
+        reactionDrillView.render(reactionDrill);
+      } else if (reactionDrillView?.waitingSince != null &&
+          now - reactionDrillView.waitingSince >= 5 * TIMER_INTERVAL_MS) {
+        showMediaError();
+      }
       return;
     }
     reactionDrill ??= new ReactionDrill(plan);

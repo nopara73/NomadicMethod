@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { ReactionDrill, resolveReactionDrills } from '../reaction-drills.js';
 import {
   CURRENT_CATALOG_REVISION, DIRECTIONAL_REACTION_EXERCISE_IDS,
-  FITNESS_COVERAGE_EXERCISE_IDS, getWorkoutCatalog, LEGACY_REACTION_CHOICE_IDS,
+  FITNESS_COVERAGE_EXERCISE_IDS, getWorkoutCatalog, LEGACY_REACTION_CHOICE_IDS, REVISION_112_EXERCISE_IDS,
 } from '../workout.js';
 const json = relative => JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8'));
 const catalog = json('../../NomadicMethod/Assets/exercises.json');
@@ -15,6 +15,28 @@ const stopTrace = json('./fixtures/reaction-stop-only-trace.json');
 const stopPlan = { protocol: 'StopOnly', actions: [{ label: 'Known action', durationSeconds: 1 }] };
 const plan = { protocol: 'ContextChoice', actions: Array.from({ length: 4 }, (_, i) => ({ label: `Action ${i}`, durationSeconds: 1 })) };
 
+test('the solid dot determines the response when the cues disagree', () => {
+  for (const [guide, lowerIsSolid, action, cue] of [[0.1, false, 1, 'Move right'], [0.8, true, 0, 'Move left']]) {
+    const draws = [guide, 0, 0.8, 0.1];
+    const actions = [{durationSeconds: 1}, {durationSeconds: 1}];
+    const drill = new ReactionDrill({protocol: 'TargetChoice', actions}, () => draws.shift());
+    assert.equal(drill.cuedTargetIndex, -1);
+    assert.equal(drill.advance(0, 45000), true);
+    assert.equal(drill.followOutside, lowerIsSolid);
+    assert.equal(drill.cuedTargetIndex, Number(lowerIsSolid));
+    assert.equal(drill.cue, lowerIsSolid ? 'Follow the lower track' : 'Follow the upper track');
+    assert.deepEqual(drill.getTargetColumns(), [1, 1]);
+    assert.equal(drill.advance(1200, 43800), true);
+    assert.deepEqual(drill.getTargetColumns(), [2, 0]);
+    assert.deepEqual(drill.getTargetColumns(true), [0, 2]);
+    assert.equal(drill.cue, cue);
+    assert.equal(drill.actionIndex, action);
+    assert.equal(drill.demoActionIndex, -1);
+    assert.equal(drill.advance(1850, 43150), true);
+    assert.equal(drill.demoActionIndex, action);
+  }
+});
+
 test('Android and web use the same delayed-callback and context-mapping trace', () => {
   let index = 0;
   const drill = new ReactionDrill(plan, () => trace.random[index++]);
@@ -22,6 +44,49 @@ test('Android and web use the same delayed-callback and context-mapping trace', 
     drill.advance(step.now, 45000 - step.now);
     for (const key of ['phase', 'reverse', 'number', 'actionIndex', 'deadline']) assert.equal(drill[key], step[key], `${step.now}: ${key}`);
     assert.equal(drill.demoActionIndex, step.phase === 'Feedback' ? step.actionIndex : -1);
+  }
+});
+
+test('the shared movement trace switches sides only at a real clip boundary', () => {
+  const trial = json('./fixtures/continuous-reaction-trace.json');
+  const plan = plans.get(831);
+  let index = 0;
+  const drill = new ReactionDrill(plan, () => trial.random[index++]);
+  for (const step of trial.steps) {
+    assert.equal(drill.advanceLoop(step.position, 3450, step.remaining), step.changed);
+    assert.equal(drill.phase, step.phase);
+    assert.equal(drill.loopMirrored, step.mirror);
+    assert.equal(drill.cuedTargetIndex, step.track);
+    assert.equal(drill.cue, step.cue);
+    assert.equal(drill.demoActionIndex, -1);
+  }
+  const resumed = new ReactionDrill(plan, () => 0, true);
+  assert.equal(resumed.advanceLoop(3320, 3450, 25000), true);
+  assert.equal(resumed.phase, 'Complete');
+  assert.equal(resumed.loopMirrored, true);
+  assert.equal(resumed.advanceLoop(0, 3450, 24700), true);
+  assert.equal(resumed.loopMirrored, true);
+
+  const delayed = new ReactionDrill(plan, () => 0);
+  delayed.advanceLoop(0, 3450, 12000);
+  delayed.advanceLoop(3300, 3450, 8700);
+  assert.equal(delayed.phase, 'Complete');
+  delayed.advanceLoop(0, 3450, 8500);
+  assert.equal(delayed.loopMirrored, false);
+});
+
+test('the reviewed continuous plans retain one demonstrated movement per exercise', () => {
+  const applicable = [...plans.values()].filter(plan => plan.protocol === 'ContinuousTargetChoice');
+  assert.deepEqual(applicable.map(plan => plan.exerciseId), [248, 341, 507, 647, 831, 954, 960]);
+  for (const plan of applicable) {
+    assert.equal(plan.actions.length, 1);
+    assert.equal(plan.actions[0].sourceId, plan.exerciseId);
+    assert.equal(plan.actions[0].video, catalog.find(item => item.id === plan.exerciseId).video);
+  }
+  for (const firstSide of ['Up', null]) {
+    const invalid = structuredClone(document);
+    invalid.continuousPlans[0].firstSide = firstSide;
+    assert.throws(() => resolveReactionDrills(invalid, catalog), /one reviewed alternating movement/);
   }
 });
 
@@ -107,17 +172,60 @@ test('directional cues select one side under the announced rule', () => {
   }
 });
 
-test('new sessions get one movement per reaction drill and old sessions retain their plan', () => {
-  assert.equal(plans.size, 25 + DIRECTIONAL_REACTION_EXERCISE_IDS.length);
+test('repeated draws still offer both complete response directions in one block', () => {
+  const drill = new ReactionDrill(plans.get(1755), () => 0);
+  const actual = [];
+  drill.advance(0, 45000);
+  for (let step = 0; step < 9; step++) {
+    const now = drill.deadline;
+    drill.advance(now, 45000 - now);
+    if (drill.phase === 'Prompt') {
+      const [slot] = drill.getTargetColumns();
+      assert.equal(slot, drill.actionIndex * 2);
+      actual.push(drill.actionIndex);
+    }
+  }
+  assert.deepEqual(actual, [0, 0, 1]);
+  assert.notEqual(drill.plan.actions[0].mirror, drill.plan.actions[1].mirror);
+});
+
+test('standing trunk bends use the same vertical direction when the workout is mirrored', () => {
+  const plan = plans.get(1757);
+  assert.equal(plan.verticalTarget, true);
+  const draws = [0.8, 0, 0.8, 0.2];
+  const drill = new ReactionDrill(plan, () => draws.shift());
+  drill.advance(0, 45000);
+  drill.advance(1200, 43800);
+  assert.deepEqual(drill.getTargetColumns(false), [2, 0]);
+  assert.deepEqual(drill.getTargetColumns(true), [2, 0]);
+  assert.equal(drill.getCue(true), 'Bend forward first');
+  assert.equal(drill.demoActionIndex, -1);
+  drill.advance(1850, 43150);
+  assert.equal(drill.demoActionIndex, 0);
+  assert.match(plan.actions[drill.demoActionIndex].video, /-forward\.mp4$/);
+});
+
+test('saved workouts retain their response plans and new workouts exclude the choice variants', () => {
+  assert.equal(plans.size, 25 + DIRECTIONAL_REACTION_EXERCISE_IDS.length + 5 + 7);
+  assert.deepEqual([...plans.values()].filter(p => p.protocol === 'TargetChoice').map(p => p.exerciseId), [1754, 1755, 1756, 1757, 1758]);
   assert.deepEqual([...plans.values()].filter(p => p.protocol === 'DirectionalContext').map(p => p.exerciseId),
     DIRECTIONAL_REACTION_EXERCISE_IDS);
   assert.deepEqual([...plans.values()].filter(p => ['TwoChoice', 'FourChoice', 'ContextChoice'].includes(p.protocol))
     .map(p => p.exerciseId), LEGACY_REACTION_CHOICE_IDS);
   const previous = new Set(getWorkoutCatalog(catalog, 110).map(exercise => exercise.id));
   const current = new Set(getWorkoutCatalog(catalog, CURRENT_CATALOG_REVISION).map(exercise => exercise.id));
-  assert.ok(LEGACY_REACTION_CHOICE_IDS.every(id => previous.has(id) && !current.has(id)));
+  const arrowCues = new Set(getWorkoutCatalog(catalog, 111).map(exercise => exercise.id));
+  const setup = new Set(getWorkoutCatalog(catalog, 0).map(exercise => exercise.id));
+  assert.ok(LEGACY_REACTION_CHOICE_IDS.every(id => previous.has(id) && !arrowCues.has(id) && !current.has(id) && !setup.has(id)));
+  for (const id of REVISION_112_EXERCISE_IDS) {
+    assert.ok(current.has(id) && setup.has(id) && !previous.has(id) && !arrowCues.has(id));
+  }
+  for (const id of [1752, 1753]) {
+    assert.equal(catalog.find(exercise => exercise.id === id).reactionCueLevel, 0);
+    assert.equal(plans.has(id), false);
+  }
   for (const id of DIRECTIONAL_REACTION_EXERCISE_IDS) {
-    assert.ok(!previous.has(id) && current.has(id));
+    assert.ok(!previous.has(id) && arrowCues.has(id) && !current.has(id) && !setup.has(id));
     const [left, right] = plans.get(id).actions;
     assert.equal(left.sourceId, right.sourceId);
     assert.equal(left.video, right.video);

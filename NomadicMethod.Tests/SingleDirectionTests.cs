@@ -89,6 +89,20 @@ public sealed class SingleDirectionTests
     }
 
     [Fact]
+    public void SeatedDoubleLegCirclesKeepBothDirectionsInShortWorkouts()
+    {
+        Exercise circles = Catalog().Single(e => e.Id == WorkoutCatalogPolicy.SeatedDoubleLegCirclesId);
+        Assert.False(WorkoutSequencePolicy.CanUseSingleDirection(circles));
+        Assert.Equal(new[] { ExerciseSequenceDirectionCue.Counterclockwise, ExerciseSequenceDirectionCue.Clockwise },
+            circles.SequenceBlocks.Select(block => block.DirectionCue));
+        Assert.Equal(new[] { ExerciseSequenceMediaSegment.FirstDirection, ExerciseSequenceMediaSegment.SecondDirection },
+            circles.SequenceBlocks.Select(block => block.MediaSegment));
+        Assert.All(circles.SequenceBlocks, block => Assert.False(block.MirrorMedia));
+        foreach (int minutes in Cases.ShortMinutes)
+            Assert.Equal(2, WorkoutSequencePolicy.GetBlockCount(circles, minutes));
+    }
+
+    [Fact]
     public void SharedDirectionsKeepTheirIdentityAndNeverSplitSides()
     {
         Exercise[] catalog = Catalog();

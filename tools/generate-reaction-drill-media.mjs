@@ -14,8 +14,22 @@ resolveReactionDrills(document, catalog);
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const check = process.argv.includes('--check');
 const additionsOnly = process.argv.includes('--additions-only');
+for (const plan of document.continuousPlans ?? []) {
+  const source = catalog.find(exercise => exercise.id === plan.exerciseId);
+  const video = path.join(assets, source.video);
+  if (sha(readFileSync(video)) !== plan.videoSha256)
+    throw new Error(`Re-review the opening side and loop of exercise ${plan.exerciseId} after its video changes.`);
+  const duration = Number(execFileSync('ffprobe',
+    ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', video], { encoding: 'utf8' }).trim());
+  if (!Number.isFinite(duration) || Math.abs(duration - plan.durationSeconds) > 0.05)
+    throw new Error(`The reviewed loop duration for exercise ${plan.exerciseId} no longer matches its video.`);
+}
 const legacyContextFamilies = ['squat', 'hinge', 'heel', 'trunk'];
 const directionalFamilies = ['torso-twist', 'knee-lift', 'arm-raise', 'heel-raise', 'lateral-leg-lift', 'single-leg-hinge', 'b-stance-squat'];
+const targetFamilies = [
+  ['kneeling-leg-sweeps', 1754], ['skater-squats', 1755], ['standing-trunk-circles', 1756],
+  ['standing-trunk-bends', 1757, true], ['lateral-squat-wave', 1758],
+];
 for (const family of document.families) {
   for (const action of family.actions) {
     const source = catalog.find(exercise => exercise.id === action.sourceId);
@@ -28,7 +42,7 @@ for (const family of document.families) {
         action.previewSeconds >= action.durationSeconds) throw new Error('Invalid reviewed reaction segment.');
     const output = path.join(assets, action.video);
     const preview = path.join(assets, action.preview);
-    if (check || (additionsOnly && !directionalFamilies.includes(family.id))) {
+    if (check || (additionsOnly && action.videoSha256 && action.previewSha256)) {
       for (const [file, expected] of [[output, action.videoSha256], [preview, action.previewSha256]]) {
         if (!expected || !existsSync(file) || sha(readFileSync(file)) !== expected) {
           throw new Error(`Reaction asset changed or missing: ${file}`);
@@ -55,6 +69,28 @@ for (const family of document.families) {
     }
   }
 }
+const targetInstructions = new Map([
+  [
+    1754,
+    "Sweep with the leg on the solid dot’s side"
+  ],
+  [
+    1755,
+    "Squat on the leg on the solid dot’s side"
+  ],
+  [
+    1756,
+    "Start the circle toward the solid dot"
+  ],
+  [
+    1757,
+    "Low dot folds forward. High dot bends back"
+  ],
+  [
+    1758,
+    "Step toward the solid dot"
+  ]
+]);
 const expectedPlans = [
   ...['punch', 'knee', 'arm', 'kick', 'crouch'].flatMap((familyId, index) =>
     ['TwoChoice', 'FourChoice', 'ContextChoice'].map((protocol, offset) =>
@@ -66,10 +102,14 @@ const expectedPlans = [
     ({ exerciseId: 1741 + index, familyId, protocol: 'ContextChoice' })),
   ...directionalFamilies.map((familyId, index) =>
     ({ exerciseId: 1745 + index, familyId, protocol: 'DirectionalContext' })),
+  ...targetFamilies.map(([familyId, exerciseId, verticalTarget]) => ({
+    exerciseId, familyId, protocol: 'TargetChoice', ...(verticalTarget && { verticalTarget }),
+    instruction: targetInstructions.get(exerciseId),
+  })),
 ].sort((a, b) => a.exerciseId - b.exerciseId);
-if (document.families.length !== 9 + directionalFamilies.length ||
+if (document.families.length !== 9 + directionalFamilies.length + targetFamilies.length ||
     JSON.stringify(document.plans) !== JSON.stringify(expectedPlans))
-  throw new Error('Reaction plans differ from the reviewed legacy and directional protocols.');
+  throw new Error('Reaction plans differ from the reviewed reaction protocols.');
 if (!check) writeFileSync(definitionPath, `${JSON.stringify(document, null, 2)}\n`);
 const clips = new Set(document.families.flatMap(family => family.actions.map(action => action.video)));
 console.log(`Reaction media ${check ? 'verified' : 'generated'}: ${document.families.length} families, ${document.plans.length} plans, ${clips.size} exact clips.`);

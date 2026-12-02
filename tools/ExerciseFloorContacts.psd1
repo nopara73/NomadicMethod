@@ -2,6 +2,8 @@
     # The existing human-reviewed catalog is feet-only. New identities must
     # explicitly declare every support contact, including transitions.
     FeetOnly = @(
+        1758,
+        1755, 1756, 1757,
         1741, 1742, 1743, 1744,
         1745, 1746, 1747, 1748, 1749, 1750, 1751,
         1737, 1738, 1739, 1740,
@@ -62,6 +64,9 @@
         1048, 1049, 1050, 1051, 1052, 1053, 1054, 1055, 1056
     )
     FloorRequired = @{
+        1752 = @('Feet', 'Hands', 'Forearms', 'Elbows', 'Head', 'Torso', 'Shoulders', 'Hips', 'Thighs', 'LowerLegs')
+        1753 = @('Hands', 'Hips')
+        1754 = @('Feet', 'Hands', 'Knees', 'LowerLegs')
         1734 = @('Feet', 'Hands', 'Hips', 'Thighs', 'LowerLegs')
         1735 = @('Feet', 'Hips', 'Thighs', 'LowerLegs')
         1736 = @('Feet', 'Hands', 'Hips', 'LowerLegs')

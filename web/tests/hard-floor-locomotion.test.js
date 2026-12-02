@@ -62,7 +62,8 @@ test('Hard Floor permits the reviewed fixed-thumb drills and Deep-Squat Walk', (
   const roots = catalog.filter(exercise => exercise.sequenceBlocks.length &&
     exercise.locomotionSpace === 'Room' && exercise.sequenceBlocks.every(block =>
       isCompatibleWithWorkoutModifiers(byId.get(block.exerciseId), profile)));
-  assert.equal(new Set(roots.map(getSessionMovementId)).size, 16);
+  assert.ok(roots.some(exercise => exercise.id === 1758));
+  assert.equal(new Set(roots.map(getSessionMovementId)).size, 17);
 });
 
 for (const hardFloor of [true, false]) {

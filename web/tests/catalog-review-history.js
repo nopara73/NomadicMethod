@@ -11,7 +11,7 @@ const frozenReactionSource = readFileSync(new URL(
 const frozenReaction = JSON.parse(frozenReactionSource);
 
 function beforeReactionAdmissions(document) {
-  const previous = { ...document,
+  const previous = { version: document.version,
     families: document.families.filter(family => frozenReaction.families.some(old => old.id === family.id)),
     plans: document.plans.filter(plan => frozenReaction.plans.some(old => old.exerciseId === plan.exerciseId)),
   };

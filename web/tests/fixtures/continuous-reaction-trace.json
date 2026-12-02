@@ -1,0 +1,79 @@
+{
+  "random": [
+    0,
+    0.1,
+    0.1,
+    0.9,
+    0,
+    0.8,
+    0.1,
+    0.8,
+    0,
+    0.1
+  ],
+  "steps": [
+    {
+      "position": 0,
+      "remaining": 45000,
+      "changed": true,
+      "phase": "Ready",
+      "mirror": false,
+      "track": 0,
+      "cue": "Follow the upper track"
+    },
+    {
+      "position": 2950,
+      "remaining": 42050,
+      "changed": false,
+      "phase": "Ready",
+      "mirror": false,
+      "track": 0,
+      "cue": "Follow the upper track"
+    },
+    {
+      "position": 3050,
+      "remaining": 41950,
+      "changed": true,
+      "phase": "Prompt",
+      "mirror": false,
+      "track": 0,
+      "cue": "Lift the left knee first"
+    },
+    {
+      "position": 3400,
+      "remaining": 41600,
+      "changed": false,
+      "phase": "Prompt",
+      "mirror": false,
+      "track": 0,
+      "cue": "Lift the left knee first"
+    },
+    {
+      "position": 0,
+      "remaining": 41550,
+      "changed": true,
+      "phase": "Ready",
+      "mirror": true,
+      "track": 1,
+      "cue": "Follow the lower track"
+    },
+    {
+      "position": 3050,
+      "remaining": 38500,
+      "changed": true,
+      "phase": "Prompt",
+      "mirror": true,
+      "track": 1,
+      "cue": "Lift the right knee first"
+    },
+    {
+      "position": 0,
+      "remaining": 38100,
+      "changed": true,
+      "phase": "Ready",
+      "mirror": false,
+      "track": 0,
+      "cue": "Follow the upper track"
+    }
+  ]
+}

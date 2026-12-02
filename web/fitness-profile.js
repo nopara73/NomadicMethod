@@ -100,6 +100,33 @@ export function parseFitnessRatings(source) {
   if (Object.keys(source.trainingCharacteristics).length !== ratings.size)
     throw new Error("Training characteristics must match the rated exercises.");
   Object.defineProperty(ratings, "trainingCharacteristics", { value: trainingCharacteristics });
+  if (source.continuousReactionLevels !== undefined) {
+    if (!source.continuousReactionLevels || typeof source.continuousReactionLevels !== "object" ||
+        Array.isArray(source.continuousReactionLevels)) throw new Error("Invalid continuous reaction ratings.");
+    const dimension = FITNESS_DIMENSIONS.indexOf("reactionTime");
+    const selection = new Map(ratings);
+    const selectionClaims = new Map(trainingCharacteristics);
+    const continuousReactionLevels = new Map();
+    for (const [key, levels] of Object.entries(source.continuousReactionLevels)) {
+      const id = Number(key);
+      const points = ratings.get(id);
+      const claims = trainingCharacteristics.get(id);
+      if (!points || claims[dimension] ||
+          !Array.isArray(levels) || levels.length === 0 ||
+          levels.some((value, index) => !Number.isInteger(value) || value < 3 || value > 5 ||
+            (index > 0 && value <= levels[index - 1]))) {
+        throw new Error("A continuous reaction claim needs reviewed choice levels on an existing movement.");
+      }
+      continuousReactionLevels.set(id, [...levels]);
+      selection.set(id, points.map((level, index) => index === dimension ? levels : level));
+      selectionClaims.set(id, claims.map((claim, index) => index === dimension || claim));
+    }
+    Object.defineProperty(selection, "trainingCharacteristics", { value: selectionClaims });
+    Object.defineProperties(ratings, {
+      continuousReactionLevels: { value: continuousReactionLevels },
+      withContinuousChoices: { value: selection }
+    });
+  }
   return ratings;
 }
 
@@ -108,7 +135,10 @@ export function serializeFitnessRatings(ratings) {
     throw new Error("Reviewed training characteristics are required for worker transport.");
   return { schemaVersion: 2, dimensions: [...FITNESS_DIMENSIONS],
     ratings: Object.fromEntries(ratings),
-    trainingCharacteristics: Object.fromEntries(ratings.trainingCharacteristics) };
+    trainingCharacteristics: Object.fromEntries(ratings.trainingCharacteristics),
+    ...(ratings.continuousReactionLevels && {
+      continuousReactionLevels: Object.fromEntries(ratings.continuousReactionLevels),
+    }) };
 }
 
 export function hasFitnessTrainingClaim(ratings, exerciseId, dimension) {

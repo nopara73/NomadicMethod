@@ -33,6 +33,32 @@ measure latency or accuracy. The task design draws on the
 [flanker experiment](https://doi.org/10.3758/BF03203267) and
 [task switching experiment](https://doi.org/10.1037/0096-3445.124.2.207).
 
+## Exercise replacements in revision 112
+
+New workouts use seven distinct exercises. Pilates Roll-Over and Seated
+Double-Leg Circles use ordinary demonstrations. The seated circles play
+two adjacent 45-second blocks with separately filmed directions.
+
+Kneeling Leg Sweeps, Skater Squats, Standing Trunk Circles, Standing Trunk
+Bends, and Lateral Squat Wave show one movement each. Before each trial a
+filled dot marks the track to watch. The active track can change between
+trials. When the dot turns green, it gives the direction for that repetition.
+The other dot may move in a different direction. After the response window
+the app plays the matching clip at the original movement speed. The app keeps the sequence
+from spending the whole block on one side and records normal workout
+feedback without measuring accuracy or reaction time.
+
+Revision 111 workouts can finish using their saved directional exercises.
+Earlier revisions retain their original reaction media and timing.
+
+Seven existing alternating movements also support cues during uninterrupted
+playback. A solid dot identifies the track to follow. When it turns green
+it chooses the first side of the next complete pair. The demonstration
+switches sides at its loop boundary. Levels 3–5 describe direction choice,
+competing directions, and changing track context. These levels apply to
+selection for workouts that show the cues. Prior Keeps still use the
+movement's original assessment.
+
 ## Interpret a set
 
 Numbers 1–5 mean novice, advanced beginner, competent, proficient and expert

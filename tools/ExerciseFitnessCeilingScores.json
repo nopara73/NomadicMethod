@@ -3,8 +3,8 @@
   "status": "provisional",
   "assessedOn": "2026-10-31",
   "blockSeconds": 45,
-  "catalogRevision": 111,
-  "catalogSha256": "ce06bff4523a47dbe05bf454893d64366dbf65762dd4f646cff15ffccd0a7013",
+  "catalogRevision": 112,
+  "catalogSha256": "7f5d83ffc74b33aa90ce5821d1d22bfb8f7d4d71f64707384bd0ff57b5e355a5",
   "dimensions": [
     "cardiorespiratoryEndurance",
     "muscularStrength",
@@ -12179,6 +12179,385 @@
         "reactionTime": true,
         "speed": false
       }
+    },
+    "PilatesRollOver": {
+      "basis": "A complete roll-over repeatedly curls and lowers the pelvis with both legs extended. The abdominal wall controls the long lever through the demonstrated range.",
+      "trainingConditions": "Use controlled rolls on a cushioned surface. The arms remain supported and the leg path remains the one shown in the demonstration.",
+      "exerciseIds": [
+        1752
+      ],
+      "levels": {
+        "cardiorespiratoryEndurance": [
+          1
+        ],
+        "muscularStrength": [
+          3
+        ],
+        "muscularEndurance": [
+          2,
+          3
+        ],
+        "flexibility": [
+          1
+        ],
+        "agility": [
+          1
+        ],
+        "balance": [
+          1
+        ],
+        "coordination": [
+          1
+        ],
+        "power": [
+          1
+        ],
+        "reactionTime": [
+          1
+        ],
+        "speed": [
+          1
+        ]
+      },
+      "trainingCharacteristics": {
+        "cardiorespiratoryEndurance": false,
+        "muscularStrength": true,
+        "muscularEndurance": true,
+        "flexibility": false,
+        "agility": false,
+        "balance": false,
+        "coordination": false,
+        "power": false,
+        "reactionTime": false,
+        "speed": false
+      }
+    },
+    "SeatedDoubleLegCircles": {
+      "basis": "The hip flexors support the weight of both extended legs as they circle together. The hands support the reclined trunk.",
+      "trainingConditions": "Circle both straight legs together with the hands planted. Keep each circle controlled at the demonstrated range.",
+      "exerciseIds": [
+        1753
+      ],
+      "levels": {
+        "cardiorespiratoryEndurance": [
+          1
+        ],
+        "muscularStrength": [
+          2
+        ],
+        "muscularEndurance": [
+          2,
+          3
+        ],
+        "flexibility": [
+          1
+        ],
+        "agility": [
+          1
+        ],
+        "balance": [
+          1
+        ],
+        "coordination": [
+          1
+        ],
+        "power": [
+          1
+        ],
+        "reactionTime": [
+          1
+        ],
+        "speed": [
+          1
+        ]
+      },
+      "trainingCharacteristics": {
+        "cardiorespiratoryEndurance": false,
+        "muscularStrength": true,
+        "muscularEndurance": true,
+        "flexibility": false,
+        "agility": false,
+        "balance": false,
+        "coordination": false,
+        "power": false,
+        "reactionTime": false,
+        "speed": false
+      }
+    },
+    "KneelingLegSweeps": {
+      "basis": "Holding one knee and both hands on the floor, the free leg traces the demonstrated arc from lateral to rear. The hip abductors work against the weight of the extended leg. The unpredictable solid target selects the working side, and a separately moving outline can compete with it. Before the directional cue, the filled dot identifies which track to watch. The track can change between trials.",
+      "trainingConditions": "Set up on hands and knees. Sweep with the leg on the side of the solid dot. Take the full sweep out to the side, back, and out again before returning the knee to the mat.",
+      "exerciseIds": [
+        1754
+      ],
+      "levels": {
+        "cardiorespiratoryEndurance": [
+          1
+        ],
+        "muscularStrength": [
+          1,
+          2
+        ],
+        "muscularEndurance": [
+          1,
+          2
+        ],
+        "flexibility": [
+          1
+        ],
+        "agility": [
+          1
+        ],
+        "balance": [
+          1
+        ],
+        "coordination": [
+          1
+        ],
+        "power": [
+          1
+        ],
+        "reactionTime": [
+          1,
+          3,
+          4,
+          5
+        ],
+        "speed": [
+          1
+        ]
+      },
+      "trainingCharacteristics": {
+        "cardiorespiratoryEndurance": false,
+        "muscularStrength": true,
+        "muscularEndurance": true,
+        "flexibility": false,
+        "agility": false,
+        "balance": false,
+        "coordination": false,
+        "power": false,
+        "reactionTime": true,
+        "speed": false
+      }
+    },
+    "SkaterSquats": {
+      "basis": "Body weight remains over one planted foot during the full squat and return. The quadriceps and hip extensors perform the loaded rise while the free foot hovers. The unpredictable solid target selects the working side, and a separately moving outline can compete with it. Before the directional cue, the filled dot identifies which track to watch. The track can change between trials.",
+      "trainingConditions": "Stand on the leg on the side of the solid dot. Bend the other knee behind you, complete one squat at the filmed pace, and return to standing.",
+      "exerciseIds": [
+        1755
+      ],
+      "levels": {
+        "cardiorespiratoryEndurance": [
+          1
+        ],
+        "muscularStrength": [
+          3
+        ],
+        "muscularEndurance": [
+          3
+        ],
+        "flexibility": [
+          1
+        ],
+        "agility": [
+          1
+        ],
+        "balance": [
+          3
+        ],
+        "coordination": [
+          1
+        ],
+        "power": [
+          1
+        ],
+        "reactionTime": [
+          1,
+          3,
+          4,
+          5
+        ],
+        "speed": [
+          1
+        ]
+      },
+      "trainingCharacteristics": {
+        "cardiorespiratoryEndurance": false,
+        "muscularStrength": true,
+        "muscularEndurance": true,
+        "flexibility": false,
+        "agility": false,
+        "balance": true,
+        "coordination": false,
+        "power": false,
+        "reactionTime": true,
+        "speed": false
+      }
+    },
+    "StandingTrunkBends": {
+      "basis": "The same planted trunk mobility exercise starts with either a forward fold or a back bend. The unpredictable solid target selects the first part of the complete movement while the outlined target can compete. Before the directional cue, the filled dot identifies which track to watch. The track can change between trials.",
+      "trainingConditions": "Watch the solid target. Start with the forward fold when it goes low, or the back bend when it goes high. Complete both parts at the filmed tempo.",
+      "exerciseIds": [
+        1757
+      ],
+      "levels": {
+        "cardiorespiratoryEndurance": [
+          1
+        ],
+        "muscularStrength": [
+          1
+        ],
+        "muscularEndurance": [
+          1,
+          2
+        ],
+        "flexibility": [
+          1
+        ],
+        "agility": [
+          1
+        ],
+        "balance": [
+          1
+        ],
+        "coordination": [
+          1
+        ],
+        "power": [
+          1
+        ],
+        "reactionTime": [
+          1,
+          3,
+          4,
+          5
+        ],
+        "speed": [
+          1
+        ]
+      },
+      "trainingCharacteristics": {
+        "cardiorespiratoryEndurance": false,
+        "muscularStrength": false,
+        "muscularEndurance": true,
+        "flexibility": false,
+        "agility": false,
+        "balance": false,
+        "coordination": false,
+        "power": false,
+        "reactionTime": true,
+        "speed": false
+      }
+    },
+    "LateralSquatWave": {
+      "basis": "The controlled squat begins over the trailing foot and transfers body weight to the lead foot before the trailing foot follows. The solid dot chooses which direction to take the step while the outline supplies an independently moving distraction. Before the directional cue, the filled dot identifies which track to watch. The track can change between trials.",
+      "trainingConditions": "When the solid dot moves, perform the complete slow lateral squat wave in that direction. Transfer body weight low and stand back up after bringing the feet together. Allow a clear lane to either side.",
+      "exerciseIds": [
+        1758
+      ],
+      "levels": {
+        "cardiorespiratoryEndurance": [
+          1
+        ],
+        "muscularStrength": [
+          1
+        ],
+        "muscularEndurance": [
+          1,
+          2
+        ],
+        "flexibility": [
+          1
+        ],
+        "agility": [
+          1
+        ],
+        "balance": [
+          1
+        ],
+        "coordination": [
+          1
+        ],
+        "power": [
+          1
+        ],
+        "reactionTime": [
+          1,
+          3,
+          4,
+          5
+        ],
+        "speed": [
+          1
+        ]
+      },
+      "trainingCharacteristics": {
+        "cardiorespiratoryEndurance": false,
+        "muscularStrength": true,
+        "muscularEndurance": true,
+        "flexibility": false,
+        "agility": false,
+        "balance": false,
+        "coordination": false,
+        "power": false,
+        "reactionTime": true,
+        "speed": false
+      }
+    },
+    "StandingTrunkCircles": {
+      "basis": "Both feet remain planted while the torso moves through a complete circle. The solid dot selects the starting side of the circle. The outlined target can move in the other direction. Before the directional cue, the filled dot identifies which track to watch. The track can change between trials.",
+      "trainingConditions": "Starting at the filmed forward lean, move toward the solid dot and complete one full circle at the original pace. Return to the starting position before the next cue.",
+      "exerciseIds": [
+        1756
+      ],
+      "levels": {
+        "cardiorespiratoryEndurance": [
+          1
+        ],
+        "muscularStrength": [
+          1
+        ],
+        "muscularEndurance": [
+          1,
+          2
+        ],
+        "flexibility": [
+          1
+        ],
+        "agility": [
+          1
+        ],
+        "balance": [
+          1
+        ],
+        "coordination": [
+          1
+        ],
+        "power": [
+          1
+        ],
+        "reactionTime": [
+          1,
+          3,
+          4,
+          5
+        ],
+        "speed": [
+          1
+        ]
+      },
+      "trainingCharacteristics": {
+        "cardiorespiratoryEndurance": false,
+        "muscularStrength": false,
+        "muscularEndurance": true,
+        "flexibility": false,
+        "agility": false,
+        "balance": false,
+        "coordination": false,
+        "power": false,
+        "reactionTime": true,
+        "speed": false
+      }
     }
   },
   "representation": "complete-level-sets",
@@ -12186,5 +12565,23 @@
     "minimum": 1,
     "maximum": 5,
     "minimumMeaning": "The lowest assessed demand on a characteristic, including minimal demand. Every characteristic has an explicit 1–5 level set. Training claims are reviewed separately and do not grant fitness eligibility exemptions."
+  },
+  "continuousReactionReview": {
+    "exerciseIds": [
+      248,
+      341,
+      507,
+      647,
+      831,
+      954,
+      960
+    ],
+    "levels": [
+      3,
+      4,
+      5
+    ],
+    "basis": "An unpredictable cue chooses the leading side of the next complete left-right pair. Aligned dots support a straightforward direction choice, competing dots require ignoring the other track, and the solid track can change before the cue.",
+    "trainingConditions": "The reviewed demonstration runs at normal speed throughout the work interval. A cue chooses only the next complete pair, and the workout gives no response-latency or accuracy measurement. The added levels apply to selection for workouts that can show these cues."
   }
 }

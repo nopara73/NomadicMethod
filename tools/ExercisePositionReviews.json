@@ -7708,6 +7708,63 @@
       "media": {
         "exercise_videos/exercise_1751.mp4": "46bbfa8a175a3fb8472230b2522dd0888a842d01e22f911e69e4011dd15cb004"
       }
+    },
+    {
+      "id": 1752,
+      "coverage": "Symmetric",
+      "reason": "The complete repetition has symmetric leg and arm positions with no fixed lead.",
+      "media": {
+        "exercise_videos/exercise_1752.mp4": "59e8f9bddde2ca6c28e4c1c6efc3ff944a8e0fe9e5c052146fcb6efee34b5969"
+      }
+    },
+    {
+      "id": 1753,
+      "coverage": "WholeLoop",
+      "reason": "Both feet travel through a complete circle together while both hands stay planted. No leg leads.",
+      "media": {
+        "exercise_videos/exercise_1753.mp4": "d6bbd3081cbe41b95be7317dc9e9dee83acbb9fa11138d61669a21444833303f",
+        "exercise_direction_videos/exercise_1753.mp4": "cf270be62863427236ade295120d6c8a35cfa1a648ab85177863dc4be853267f"
+      }
+    },
+    {
+      "id": 1754,
+      "coverage": "OppositeResponses",
+      "reason": "The full sweep in the original kneeling position and its exact mirror are available as separately cued responses.",
+      "media": {
+        "exercise_videos/exercise_1754.mp4": "6a43ed817bcea61eccfc976ed04cd39bbcc8df2dc7ba6b55df0a4a25b9c77fb6"
+      }
+    },
+    {
+      "id": 1755,
+      "coverage": "OppositeResponses",
+      "reason": "A complete bent-leg single-leg squat is shown in its original orientation and its exact mirror as opposite responses.",
+      "media": {
+        "exercise_videos/exercise_1755.mp4": "75fa3c079ac7b193ef8881ddfa315827559953d7b5536054d9e9a584453ac120"
+      }
+    },
+    {
+      "id": 1756,
+      "coverage": "WholeLoop",
+      "reason": "The two uninterrupted trunk circles each finish in the starting forward lean. The feet remain planted in both directions.",
+      "media": {
+        "exercise_videos/exercise_1756.mp4": "1e8be940e9231197e1562fc74e1f94145e11e56c99fed0149627b5b5d520a654"
+      }
+    },
+    {
+      "id": 1757,
+      "coverage": "WholeLoop",
+      "reason": "Both feet stay planted through the whole loop. The two response clips each show both bends and return to neutral.",
+      "media": {
+        "exercise_videos/exercise_1757.mp4": "599fa595c6482422581598d606f9afe670763f03ed8c09100f1a9e42fb87b058"
+      }
+    },
+    {
+      "id": 1758,
+      "coverage": "WholeLoop",
+      "reason": "The complete stance-to-stance repetition travels one step to the side. Both foot placements and the full weight shift are visible.",
+      "media": {
+        "exercise_videos/exercise_1758.mp4": "5d1155ae505cd57d26a18e9d392ef5c167cd4d788cf14e4481ebb83bbcdaa291"
+      }
     }
   ],
   "reactionMedia": {
@@ -7753,6 +7810,13 @@
     "reaction_videos/heel-raise.mp4": "a6c46549c0897af978cb8147d172a62f7ce716ecb5db5109e8727533ac180aed",
     "reaction_videos/lateral-leg-lift.mp4": "a1b5ca86d3c5c882d31e31b1ebffc25c83ddf5410de1dff0c153916b06bfc62e",
     "reaction_videos/single-leg-hinge.mp4": "d0d81655f2af01960ce0f2451e879323981a1f92d2faeec4683f72872593b93a",
-    "reaction_videos/b-stance-squat.mp4": "df0f2ea006f7941b9eddc26fc89f732b83cb9136a6c60e4472c2622f2ab80a4e"
+    "reaction_videos/b-stance-squat.mp4": "df0f2ea006f7941b9eddc26fc89f732b83cb9136a6c60e4472c2622f2ab80a4e",
+    "reaction_videos/standing-trunk-bends-forward.mp4": "53fd05d8912e4288e1dd7a9197a8238067b4aa26629c3e23d653b9995da0bc81",
+    "reaction_videos/standing-trunk-bends-backward.mp4": "4d5984b3986fae9f020718bc65b3dcc76f67dec60e175205912d338c61cdff28",
+    "reaction_videos/lateral-squat-wave.mp4": "b6f588640b18d5cfd9ea58962a6030de723db54b31cb5345d1e3b3a487eba676",
+    "reaction_videos/standing-trunk-circles-left.mp4": "58806cbbd58ceb785363fe566e55b66817ec088e3db4471ea656dba40d01b2c5",
+    "reaction_videos/standing-trunk-circles-right.mp4": "5b654da073f454377b380c800d4d95584c36fdec77877137db43471c889452e4",
+    "reaction_videos/kneeling-leg-sweeps.mp4": "ef0bef74d485c6dc85558118f2ca3aab9c4652c1ff60e103f9356055b124a61f",
+    "reaction_videos/skater-squats.mp4": "d0e832a1009156393b3e625f131fd32413c41afe1c9e19464a8fa03eed1a0222"
   }
 }

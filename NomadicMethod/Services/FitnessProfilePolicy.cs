@@ -14,9 +14,18 @@ public sealed record FitnessProfileAxis(double Mean, IReadOnlyList<FitnessEviden
 public sealed class FitnessRatingCatalog : System.Collections.ObjectModel.ReadOnlyDictionary<int, int[][]>
 {
     private readonly IReadOnlyDictionary<int, bool[]> _trainingCharacteristics;
+    private readonly FitnessRatingCatalog? _withContinuousChoices;
 
-    internal FitnessRatingCatalog(Dictionary<int, int[][]> ratings, Dictionary<int, bool[]> trainingCharacteristics)
-        : base(ratings) => _trainingCharacteristics = trainingCharacteristics;
+    internal FitnessRatingCatalog(Dictionary<int, int[][]> ratings, Dictionary<int, bool[]> trainingCharacteristics,
+        FitnessRatingCatalog? withContinuousChoices = null) : base(ratings)
+    {
+        _trainingCharacteristics = trainingCharacteristics;
+        _withContinuousChoices = withContinuousChoices;
+    }
+
+    internal FitnessRatingCatalog ForSelection(int catalogRevision) =>
+        catalogRevision == 0 || catalogRevision >= WorkoutCatalogPolicy.StandaloneExerciseAdmissionRevision
+            ? _withContinuousChoices ?? this : this;
 
     public IReadOnlyList<bool>? GetTrainingCharacteristics(int exerciseId) =>
         _trainingCharacteristics.GetValueOrDefault(exerciseId);
@@ -94,7 +103,33 @@ public static class FitnessProfilePolicy
         }
         if (claimsByExercise.EnumerateObject().Count() != ratings.Count)
             throw new InvalidDataException("Training characteristics must match the rated exercises.");
-        return new FitnessRatingCatalog(ratings, trainingCharacteristics);
+        if (!root.TryGetProperty("continuousReactionLevels", out JsonElement continuousLevels))
+            return new FitnessRatingCatalog(ratings, trainingCharacteristics);
+
+        if (continuousLevels.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Invalid continuous reaction ratings.");
+        int reactionIndex = Array.IndexOf(Dimensions, "reactionTime");
+        var selectionRatings = new Dictionary<int, int[][]>(ratings);
+        var selectionClaims = new Dictionary<int, bool[]>(trainingCharacteristics);
+        foreach (JsonProperty property in continuousLevels.EnumerateObject())
+        {
+            int[] levels = ReadLevelSet(property.Value);
+            if (!int.TryParse(property.Name, out int id) ||
+                !ratings.TryGetValue(id, out int[][]? baseLevels) ||
+                !trainingCharacteristics.TryGetValue(id, out bool[]? baseClaims) ||
+                baseClaims[reactionIndex] || levels.Length == 0 ||
+                levels.Any(level => level is < 3 or > 5) ||
+                !levels.SequenceEqual(levels.Distinct().Order()))
+                throw new InvalidDataException("A continuous reaction claim needs reviewed choice levels on an existing movement.");
+            int[][] augmentedLevels = [.. baseLevels];
+            bool[] augmentedClaims = [.. baseClaims];
+            augmentedLevels[reactionIndex] = levels;
+            augmentedClaims[reactionIndex] = true;
+            selectionRatings[id] = augmentedLevels;
+            selectionClaims[id] = augmentedClaims;
+        }
+        return new FitnessRatingCatalog(ratings, trainingCharacteristics,
+            new FitnessRatingCatalog(selectionRatings, selectionClaims));
     }
 
     private static int[] ReadLevelSet(JsonElement value)

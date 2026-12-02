@@ -15,6 +15,7 @@ on:
       - "docs/catalog-audit/hard-floor-locomotion-review-2026-10-31.json"
       - "NomadicMethod/Assets/exercises.json"
       - "NomadicMethod/Assets/exercise_names.json"
+      - "NomadicMethod/Assets/exercise-media-credits.txt"
       - "tools/generate-exercise-names.mjs"
       - "tools/ExerciseDisplayNames.ps1"
       - "tools/Test-ExerciseDisplayNames.ps1"
@@ -34,6 +35,7 @@ on:
       - "docs/catalog-audit/reaction-protocols-through106.json"
       - "docs/catalog-audit/reaction-protocols-through110.json"
       - "docs/catalog-audit/context-response-review-2026-10-31.json"
+      - "docs/catalog-audit/context-response-coverage-2026-10-31.json"
       - "tools/Test-ContextResponseAdmissions.ps1"
       - "tools/Test-PreciseSkillAdmissions.ps1"
       - "docs/catalog-audit/precise-admissions-2026-10-23.json"
@@ -149,6 +151,7 @@ jobs:
             /docs/catalog-audit/hard-floor-locomotion-review-2026-10-31.json
             /NomadicMethod/Assets/exercises.json
             /NomadicMethod/Assets/exercise_names.json
+            /NomadicMethod/Assets/exercise-media-credits.txt
             /tools/generate-exercise-names.mjs
             /tools/ExerciseDisplayNames.ps1
             /tools/Test-ExerciseDisplayNames.ps1
@@ -168,6 +171,7 @@ jobs:
             /docs/catalog-audit/reaction-protocols-through106.json
             /docs/catalog-audit/reaction-protocols-through110.json
             /docs/catalog-audit/context-response-review-2026-10-31.json
+            /docs/catalog-audit/context-response-coverage-2026-10-31.json
             /tools/Test-ContextResponseAdmissions.ps1
             /tools/Test-PreciseSkillAdmissions.ps1
             /docs/catalog-audit/precise-admissions-2026-10-23.json

@@ -849,7 +849,7 @@ public sealed partial class ExerciseSessionService
                 (!preserveCompletedCurrentSelection &&
                     currentSelectionGroupAvailable &&
                     replannedNextRound?.SelectionKey !=
-                        currentRound.SelectionKey) ||
+                        (replannedCurrentPlacement?.Anchor.Id ?? currentRound.SelectionKey)) ||
                 (!currentSelectionChanged &&
                     replannedNextRound?.Id != currentRound.Id) ||
                 (!currentSelectionChanged &&
@@ -2791,11 +2791,13 @@ public sealed partial class ExerciseSessionService
     private Dictionary<int, bool> GetFitnessEligibility(WorkoutState state)
     {
         int[][] zones = GetFitnessSelectionZones(state);
+        IReadOnlyDictionary<int, int[][]> ratings = _fitnessRatings is FitnessRatingCatalog catalog
+            ? catalog.ForSelection(state.ActiveCatalogRevision) : _fitnessRatings;
         return _sequenceExercisesByRootId.ToDictionary(entry => entry.Key,
             entry => FitnessSelectionPolicy.IsSequenceEligible(entry.Value.Select(member =>
-                _fitnessRatings.GetValueOrDefault(member.Id)), zones,
-                _fitnessRatings is FitnessRatingCatalog
-                    ? entry.Value.Select(member => FitnessProfilePolicy.GetTrainingCharacteristics(_fitnessRatings, member.Id))
+                ratings.GetValueOrDefault(member.Id)), zones,
+                ratings is FitnessRatingCatalog
+                    ? entry.Value.Select(member => FitnessProfilePolicy.GetTrainingCharacteristics(ratings, member.Id))
                     : null));
     }
 
@@ -4264,7 +4266,7 @@ public sealed partial class ExerciseSessionService
         if (!KnownWorkoutGroups.TryGetValue(selectionGroupId, out WorkoutGroup? preferenceSlot))
             return false;
         if (!_exercisesById.TryGetValue(rootId, out Exercise? exercise))
-            return IsLegacyReactionPreferenceRoot(rootId);
+            return IsArchivedReactionPreferenceRoot(rootId);
         if (GetSequenceRoot(exercise).Id != rootId)
             return false;
 
@@ -4280,10 +4282,10 @@ public sealed partial class ExerciseSessionService
     private bool IsValidPreferenceRoot(int rootId) =>
         _exercisesById.TryGetValue(rootId, out Exercise? exercise)
             ? GetSequenceRoot(exercise).Id == rootId
-            : IsLegacyReactionPreferenceRoot(rootId);
+            : IsArchivedReactionPreferenceRoot(rootId);
 
-    private bool IsLegacyReactionPreferenceRoot(int rootId) =>
-        WorkoutCatalogPolicy.LegacyReactionChoiceExerciseIds.Contains(rootId) &&
+    private bool IsArchivedReactionPreferenceRoot(int rootId) =>
+        WorkoutCatalogPolicy.ArchivedReactionExerciseIds.Contains(rootId) &&
         _catalogExercises.Any(exercise => exercise.Id == rootId);
 
     private void RemovePartialSequenceIds(HashSet<int> exerciseIds)

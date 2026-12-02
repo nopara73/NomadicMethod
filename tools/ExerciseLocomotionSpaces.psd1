@@ -3,6 +3,7 @@
     # None keeps each repetition at its station. Room traverses a short lane.
     # Field requires space for sustained running or long traveling bounds.
     None = @(
+        1752, 1753, 1754, 1755, 1756, 1757,
         1741, 1742, 1743, 1744,
         1745, 1746, 1747, 1748, 1749, 1750, 1751,
         1734, 1735, 1736, 1737, 1738, 1739, 1740,
@@ -85,6 +86,7 @@
         1027, 1028, 1029, 1030, 1031, 1032
     )
     Room = @(
+        1758,
         1706, 1707, 1708,
         1509,
         1431, 1432, 1433, 1434, 1435, 1436, 1437, 1438,

@@ -236,14 +236,18 @@ const catalog = JSON.parse(
   await readFile(path.join(outputRoot, "data", catalogOutputName), "utf8"),
 );
 
-if (!Array.isArray(catalog) || catalog.length !== 941) {
-  throw new Error(`Expected 941 exercises, found ${catalog?.length ?? "invalid data"}.`);
+if (!Array.isArray(catalog) || catalog.length !== 948) {
+  throw new Error(`Expected 948 exercises, found ${catalog?.length ?? "invalid data"}.`);
 }
 const reactionPlans = resolveReactionDrills(JSON.parse(reactionSource), catalog);
-if (reactionPlans.size !== 32) throw new Error('Expected thirty-two reviewed reaction protocols.');
+if (reactionPlans.size !== 44) {
+  throw new Error(`Expected 44 reviewed reaction protocols, found ${reactionPlans.size}.`);
+}
 for (const plan of reactionPlans.values()) {
   for (const action of plan.actions) {
-    for (const [relative, expected] of [[action.video, action.videoSha256], [action.preview, action.previewSha256]]) {
+    const assets = [[action.video, action.videoSha256]];
+    if (action.preview) assets.push([action.preview, action.previewSha256]);
+    for (const [relative, expected] of assets) {
       const file = path.join(outputRoot, 'assets', relative);
       await requireFile(file);
       if (createHash('sha256').update(await readFile(file)).digest('hex') !== expected) {
@@ -494,6 +498,11 @@ if (fingerprintedIndex === indexSource ||
   throw new Error("Could not fingerprint the web shell references.");
 }
 await writeFile(path.join(outputRoot, "index.html"), fingerprintedIndex, "utf8");
+
+await copyInto(
+  path.join(repositoryRoot, "NomadicMethod/Assets/exercise-media-credits.txt"),
+  path.join(outputRoot, "exercise-media-credits.txt"),
+);
 
 const outputFiles = await walk(outputRoot);
 const forbiddenGifs = outputFiles.filter((file) => file.toLowerCase().endsWith(".gif"));

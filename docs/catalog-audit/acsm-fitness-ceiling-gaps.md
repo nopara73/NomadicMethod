@@ -1,6 +1,6 @@
 # Fitness training-level catalog coverage
 
-Catalog revision 111; 941 assessed exercise records.
+Catalog revision 112; 948 assessed exercise records.
 
 Required: **at least 5 distinct approved session movements that can train each characteristic-level combination**.
 An exercise can support multiple explicitly assessed levels. A maximum alone does not imply lower-level coverage. Sides, directions, sets, aliases and renamed duplicates do not multiply a movement.
@@ -10,14 +10,14 @@ Gate: **PASS**. 0 of 50 cells are below the minimum; 0 characteristic-level plac
 | Characteristic | 1 | 2 | 3 | 4 | 5 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Cardiorespiratory endurance | 134 | 78 | 44 | 32 | 7 |
-| Muscular strength | 333 | 223 | 54 | 24 | 13 |
-| Muscular endurance | 305 | 466 | 235 | 24 | 11 |
-| Flexibility | 120 | 158 | 95 | 10 | 6 |
+| Muscular strength | 332 | 223 | 56 | 24 | 13 |
+| Muscular endurance | 306 | 469 | 236 | 24 | 11 |
+| Flexibility | 119 | 156 | 95 | 10 | 6 |
 | Agility | 13 | 13 | 13 | 13 | 5 |
-| Balance | 94 | 75 | 27 | 27 | 5 |
-| Coordination | 243 | 233 | 41 | 44 | 6 |
+| Balance | 94 | 73 | 26 | 25 | 5 |
+| Coordination | 242 | 231 | 41 | 44 | 6 |
 | Power | 56 | 23 | 33 | 12 | 10 |
-| Reaction time | 36 | 34 | 7 | 7 | 7 |
+| Reaction time | 35 | 34 | 12 | 12 | 12 |
 | Speed | 35 | 70 | 48 | 42 | 27 |
 
 ## Missing combinations
@@ -30,17 +30,17 @@ Ratings are provisional NM training-level judgments for repeated 45-second block
 
 ## Spiderweb contributors (diagnostic)
 
-645 records have no precise strongest contribution. The following counts use the catalog's precise strongest ratings before feedback adjustment and deduplicate movement identities. Training ranges above remain useful for exercise selection but do not count here.
+651 records have no precise strongest contribution. The following counts use the catalog's precise strongest ratings before feedback adjustment and deduplicate movement identities. Training ranges above remain useful for exercise selection but do not count here.
 
 | Characteristic | 1 | 2 | 3 | 4 | 5 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Cardiorespiratory endurance | 0 | 5 | 5 | 0 | 0 |
-| Muscular strength | 1 | 1 | 2 | 5 | 2 |
+| Muscular strength | 1 | 1 | 3 | 5 | 2 |
 | Muscular endurance | 6 | 90 | 30 | 1 | 0 |
-| Flexibility | 74 | 15 | 4 | 1 | 1 |
+| Flexibility | 73 | 15 | 4 | 1 | 1 |
 | Agility | 0 | 5 | 0 | 0 | 0 |
 | Balance | 3 | 20 | 4 | 3 | 0 |
-| Coordination | 36 | 49 | 3 | 3 | 1 |
+| Coordination | 35 | 49 | 3 | 3 | 1 |
 | Power | 0 | 11 | 10 | 3 | 1 |
 | Reaction time | 1 | 5 | 0 | 0 | 0 |
 | Speed | 0 | 5 | 0 | 0 | 0 |

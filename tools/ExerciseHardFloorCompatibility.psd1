@@ -7,6 +7,8 @@
     # Incompatible
     # exercises remain available when the user selects a stable soft surface.
     Compatible = @(
+        1758,
+        1753, 1755, 1756, 1757,
         1741, 1742, 1743, 1744,
         1745, 1746, 1747, 1748, 1749, 1750, 1751,
         # Exact locomotion review, 31 October 2026; controlled steps and load transfers.
@@ -138,6 +140,7 @@
 
     # Floor admissions, 15 October 2026.
         ForbiddenFloorContacts = @(
+            1752, 1754,
         1726, 1728, 1729,
         1718,
         1710, 1711, 1712, 1713,

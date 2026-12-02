@@ -19,6 +19,7 @@
         )
 
         PosteriorThighAndKneeFlexors = @(
+            1757,
         1734,
         1709,
         1522,
@@ -35,6 +36,7 @@
         )
 
         MajorHipAdductors = @(
+            1758,
             1735,
         1064, 1090, 1234, 1241, 1245,
 
@@ -50,6 +52,8 @@
         )
 
         LateralKneeExtensors = @(
+            1758,
+            1755,
             1751,
             1741,
         1708,
@@ -76,6 +80,8 @@
         )
 
         GlutealExtensors = @(
+            1758,
+            1755,
             1751,
             1750,
             1741,

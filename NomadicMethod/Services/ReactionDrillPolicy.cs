@@ -24,14 +24,33 @@ public sealed record ReactionPlan
     public int ExerciseId { get; init; }
     public string FamilyId { get; init; } = "";
     public string Protocol { get; init; } = "";
+    public bool VerticalTarget { get; init; }
+    public string Instruction { get; init; } = "";
     [JsonIgnore] public bool IsDirectional => Protocol == "DirectionalContext";
+    [JsonIgnore] public bool IsContinuous => Protocol == "ContinuousTargetChoice";
+    [JsonIgnore] public bool HasTargetChoice => IsContinuous || Protocol == "TargetChoice";
+    [JsonIgnore] public bool UsesSameMovement => IsDirectional || HasTargetChoice;
+    [JsonIgnore] public int LoopFirstSide { get; init; }
+    [JsonIgnore] public string LoopLeadCue { get; init; } = "";
+
+    public bool IsAvailable(int catalogRevision) => !IsContinuous || catalogRevision == 0 ||
+        catalogRevision >= WorkoutCatalogPolicy.StandaloneExerciseAdmissionRevision;
     [JsonIgnore] public ReactionAction[] Actions { get; init; } = [];
+}
+public sealed record ContinuousReactionDefinition
+{
+    public int ExerciseId { get; init; }
+    public string FirstSide { get; init; } = "";
+    public string LeadCue { get; init; } = "";
+    public double DurationSeconds { get; init; }
+    public string VideoSha256 { get; init; } = "";
 }
 public sealed record ReactionDrillDocument
 {
     public int Version { get; init; }
     public ReactionFamily[] Families { get; init; } = [];
     public ReactionPlan[] Plans { get; init; } = [];
+    public ContinuousReactionDefinition[]? ContinuousPlans { get; init; }
 }
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(ReactionDrillDocument))]
@@ -53,17 +72,31 @@ public sealed class ReactionDrill
     public bool Reverse { get; private set; }
     public bool FollowOutside { get; private set; }
     private int _outsideDirection;
+    private int _previousTarget = -1;
+    private int _repeatedTargets;
     public int Number { get; private set; }
     public int ActionIndex { get; private set; } = -1;
     public long Deadline { get; private set; }
     private bool _stopPlanned;
     private int _stopDelay;
+    private int _lastLoopPosition = -1;
+    private int _loopCueLead;
+    public bool LoopMirrored { get; private set; }
     public int DemoActionIndex => Phase == "Feedback" ? ActionIndex : -1;
+    public int CuedTargetIndex => Plan.HasTargetChoice && (Phase is "Ready" or "Prompt")
+        ? (FollowOutside ? 1 : 0) : -1;
     public string Cue => GetCue();
 
     public string GetCue(bool mirror = false) => Phase switch
     {
         "Prompt" when Plan.IsDirectional => DirectionalCue(mirror),
+        "Ready" when Plan.HasTargetChoice => Plan.VerticalTarget
+            ? (FollowOutside ? "Follow the right track" : "Follow the left track")
+            : (FollowOutside ? "Follow the lower track" : "Follow the upper track"),
+        "Prompt" when Plan.IsContinuous => Plan.LoopLeadCue.Replace("{side}",
+            (ActionIndex == 1) ^ mirror ? "right" : "left", StringComparison.Ordinal),
+        "Prompt" when Plan.Protocol == "TargetChoice" => Plan.VerticalTarget
+            ? Plan.Actions[ActionIndex].Label : (ActionIndex == 1) ^ mirror ? "Move right" : "Move left",
         "Prompt" => Number.ToString(),
         "Countdown" => Number.ToString(),
         "Stop" => "STOP",
@@ -78,8 +111,19 @@ public sealed class ReactionDrill
         return $"{outside} {Arrow(Number - 1)} {outside}";
     }
 
-    public ReactionDrill(ReactionPlan plan, Func<double>? random = null)
-    { Plan = plan; _random = random ?? Random.Shared.NextDouble; }
+    public (int FirstColumn, int SecondColumn) GetTargetColumns(bool mirror)
+    {
+        if (Phase != "Prompt") return (1, 1);
+        int Column(int direction) => (direction ^ (mirror && !Plan.VerticalTarget ? 1 : 0)) * 2;
+        return (Column(Number - 1), Column(_outsideDirection));
+    }
+
+    public ReactionDrill(ReactionPlan plan, Func<double>? random = null, bool loopMirrored = false)
+    {
+        Plan = plan;
+        _random = random ?? Random.Shared.NextDouble;
+        LoopMirrored = loopMirrored;
+    }
     private double Unit()
     {
         double value = _random();
@@ -92,7 +136,7 @@ public sealed class ReactionDrill
         Number = 0;
         ActionIndex = -1;
         Reverse = Plan.Protocol == "ContextChoice" && Unit() >= 0.5;
-        FollowOutside = Plan.IsDirectional && Unit() >= 0.5;
+        FollowOutside = Plan.UsesSameMovement && Unit() >= 0.5;
         int wait = WaitMinimumMilliseconds + (int)Math.Floor(Unit() *
             (WaitMaximumMilliseconds - WaitMinimumMilliseconds + 1));
         double longest = Plan.Actions.Max(action => action.DurationSeconds * 1000);
@@ -102,7 +146,7 @@ public sealed class ReactionDrill
     }
     public bool Advance(long now, long remaining, bool mediaReady = true)
     {
-        if (!mediaReady) return false;
+        if (!mediaReady || Plan.IsContinuous) return false;
         if (Plan.Protocol == "StopOnly") return AdvanceStopOnly(now, remaining);
         string previous = Phase;
         if (Phase == "Idle") BeginReady(now, remaining);
@@ -115,10 +159,11 @@ public sealed class ReactionDrill
                 else
                 {
                     Number = (int)Math.Floor(Unit() * Plan.Actions.Length) + 1;
-                    if (Plan.IsDirectional)
+                    if (Plan.UsesSameMovement)
                     {
                         _outsideDirection = (int)Math.Floor(Unit() * 2);
                         ActionIndex = FollowOutside ? _outsideDirection : Number - 1;
+                        if (Plan.Protocol == "TargetChoice") LimitRepeatedTarget();
                     }
                     else ActionIndex = Reverse ? Plan.Actions.Length - Number : Number - 1;
                     Phase = "Prompt";
@@ -135,6 +180,52 @@ public sealed class ReactionDrill
             else if (Phase == "Reset") BeginReady(now, remaining);
         }
         return previous != Phase;
+    }
+
+    // The filmed pair keeps playing while a cue chooses the leading side of
+    // the next complete pair. Only an actual media wrap can change its side.
+    public bool AdvanceLoop(int position, int duration, long remaining)
+    {
+        if (!Plan.IsContinuous || duration <= 700 || position < 0 || position >= duration) return false;
+        bool wrapped = _lastLoopPosition >= 0 && _lastLoopPosition - position > duration / 2;
+        bool beginsLoop = _lastLoopPosition < 0 || wrapped;
+        _lastLoopPosition = position;
+        int untilWrap = duration - position;
+        if (beginsLoop)
+        {
+            if (wrapped && Phase == "Prompt")
+                LoopMirrored = ActionIndex != Plan.LoopFirstSide;
+            _loopCueLead = 450 + (int)Math.Floor(Unit() * 251);
+            Phase = untilWrap > _loopCueLead && remaining >= untilWrap + duration ? "Ready" : "Complete";
+            if (Phase == "Ready") FollowOutside = Unit() >= 0.5;
+            return true;
+        }
+        if (Phase != "Ready" || untilWrap > _loopCueLead) return false;
+        // A delayed frame must not turn a cue with too little lead into a switch.
+        if (untilWrap < 350 || remaining < untilWrap + duration)
+        {
+            Phase = "Complete";
+            return true;
+        }
+        Number = (int)Math.Floor(Unit() * 2) + 1;
+        _outsideDirection = (int)Math.Floor(Unit() * 2);
+        ActionIndex = FollowOutside ? _outsideDirection : Number - 1;
+        LimitRepeatedTarget();
+        Phase = "Prompt";
+        return true;
+    }
+
+    private void LimitRepeatedTarget()
+    {
+        // A full block offers both directions even when the same side is drawn repeatedly.
+        if (_repeatedTargets == 2 && ActionIndex == _previousTarget)
+        {
+            ActionIndex = 1 - ActionIndex;
+            if (FollowOutside) _outsideDirection = ActionIndex;
+            else Number = ActionIndex + 1;
+        }
+        _repeatedTargets = ActionIndex == _previousTarget ? _repeatedTargets + 1 : 1;
+        _previousTarget = ActionIndex;
     }
 
     private bool AdvanceStopOnly(long now, long remaining)
@@ -212,9 +303,11 @@ public sealed class ReactionDrill
             ReactionFamily? family = document.Families.SingleOrDefault(item => item.Id == plan.FamilyId);
             Exercise? exercise = catalog.SingleOrDefault(item => item.Id == plan.ExerciseId);
             int count = plan.Protocol switch { "Initiation" or "StopOnly" => 1, "TwoChoice" => 2,
-                "FourChoice" or "ContextChoice" => 4, "DirectionalContext" => 2, _ => 0 };
-            int familySize = plan.IsDirectional ? 2 : 4;
+                "FourChoice" or "ContextChoice" => 4, "DirectionalContext" or "TargetChoice" => 2, _ => 0 };
+            int familySize = plan.UsesSameMovement ? 2 : 4;
             if (count == 0 || family?.Actions.Length != familySize || result.ContainsKey(plan.ExerciseId) ||
+                (plan.VerticalTarget && plan.Protocol != "TargetChoice") ||
+                (plan.Protocol == "TargetChoice" && string.IsNullOrWhiteSpace(plan.Instruction)) ||
                 exercise is null || exercise.Practice != "Reaction training" || exercise.ReactionCueLevel <= 0)
                 throw new InvalidDataException("Invalid reaction plan.");
             ReactionAction[] actions = family.Actions.Take(count).ToArray();
@@ -228,21 +321,70 @@ public sealed class ReactionDrill
             {
                 Exercise source = catalog.Single(item => item.Id == actions[0].SourceId);
                 if (actions[1].SourceId != source.Id ||
-                    actions[0].Video != actions[1].Video || actions[0].Preview != actions[1].Preview ||
-                    actions[0].DurationSeconds != actions[1].DurationSeconds ||
-                    actions[0].Mirror == actions[1].Mirror ||
+                    !AreMirroredActions(actions[0], actions[1]) ||
                     exercise.SessionMovementId != (source.SessionMovementId > 0 ? source.SessionMovementId : source.Id))
                     throw new InvalidDataException("A directional reaction needs both sides of one movement.");
             }
+            if (plan.Protocol == "TargetChoice")
+            {
+                ReactionAction first = actions[0], second = actions[1];
+                bool separateClips = !first.Mirror && !second.Mirror &&
+                    first.Video != second.Video && first.Preview != second.Preview;
+                bool mirroredClip = !plan.VerticalTarget && AreMirroredActions(first, second);
+                if (first.SourceId != exercise.Id || second.SourceId != exercise.Id ||
+                    (!separateClips && !mirroredClip))
+                    throw new InvalidDataException("A target exercise needs two exact directions of the same movement.");
+            }
+
             CanonicalMuscleGroup[] claims = [exercise.PrimaryCanonicalGroup, .. exercise.SecondaryCanonicalGroups];
             if (actions.Any(action => claims.Any(group => !catalog.Single(item => item.Id == action.SourceId).Trains(group))))
                 throw new InvalidDataException("Invalid reaction training claim: every response must train each claimed muscle.");
             result.Add(plan.ExerciseId, plan with { Actions = actions });
         }
+        foreach (ContinuousReactionDefinition definition in document.ContinuousPlans ?? [])
+        {
+            Exercise? exercise = catalog.SingleOrDefault(item => item.Id == definition.ExerciseId);
+            if (exercise is null || exercise.Mode != ExerciseMode.Repetition ||
+                exercise.Presentation != ExercisePresentation.Motion ||
+                exercise.SideSequence != ExerciseSideSequence.Alternating ||
+                exercise.SequenceBlocks.Length != 1 ||
+                exercise.SequenceBlocks[0].ExerciseId != exercise.Id ||
+                exercise.SequenceBlocks[0].SideCue != ExerciseSequenceSideCue.None ||
+                exercise.SequenceBlocks[0].DirectionCue != ExerciseSequenceDirectionCue.None ||
+                exercise.SequenceBlocks[0].MediaSegment != ExerciseSequenceMediaSegment.Full ||
+                exercise.SequenceBlocks[0].MirrorMedia ||
+                definition.FirstSide is not ("Left" or "Right") ||
+                string.IsNullOrWhiteSpace(definition.LeadCue) ||
+                definition.LeadCue.Split("{side}", StringSplitOptions.None).Length != 2 ||
+                !double.IsFinite(definition.DurationSeconds) || definition.DurationSeconds is <= 0.7 or > 10 ||
+                !IsSha256(definition.VideoSha256) || result.ContainsKey(definition.ExerciseId))
+                throw new InvalidDataException("A continuous cue needs one reviewed alternating movement.");
+            result.Add(exercise.Id, new ReactionPlan
+            {
+                ExerciseId = exercise.Id,
+                Protocol = "ContinuousTargetChoice",
+                LoopFirstSide = definition.FirstSide == "Left" ? 0 : 1,
+                LoopLeadCue = definition.LeadCue,
+                Actions = [new ReactionAction
+                {
+                    SourceId = exercise.Id,
+                    Label = exercise.Name,
+                    Video = exercise.Video,
+                    DurationSeconds = definition.DurationSeconds,
+                }],
+            });
+        }
         if (catalog.Any(item => item.Practice == "Reaction training" && !result.ContainsKey(item.Id)))
             throw new InvalidDataException("Missing reaction plan.");
         return result;
     }
+
+    private static bool IsSha256(string value) =>
+        value is { Length: 64 } && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
+
+    private static bool AreMirroredActions(ReactionAction first, ReactionAction second) =>
+        first.Video == second.Video && first.Preview == second.Preview &&
+        first.DurationSeconds == second.DurationSeconds && first.Mirror != second.Mirror;
 
     private static bool Asset(string value, string prefix, string suffix) =>
         !string.IsNullOrEmpty(value) && value.StartsWith(prefix, StringComparison.Ordinal) &&

@@ -25,6 +25,7 @@ internal sealed class ReactionDrillView : FrameLayout
     private readonly List<Bitmap> _bitmaps = [];
     private readonly TextView _context;
     private readonly TextView _cue;
+    private readonly TargetCueView? _target;
     private bool _released;
     private bool _failed;
     private bool _previewEnabled;
@@ -33,9 +34,11 @@ internal sealed class ReactionDrillView : FrameLayout
     private readonly List<View> _cards = [];
     public bool Ready => !_released && !_failed && _prepared.All(value => value);
     public bool PreviewEnabled => _previewEnabled;
+    public bool LoopMirrored { get; private set; }
 
     public ReactionDrillView(Context context, ReactionPlan plan,
-        Func<string, string> videoPath, Action onReady, Action onError) : base(context)
+        Func<string, string> videoPath, Action onReady, Action onError,
+        Action? onFrame = null) : base(context)
     {
         _plan = plan;
         _onReady = onReady;
@@ -46,6 +49,11 @@ internal sealed class ReactionDrillView : FrameLayout
         _context = Text(context, 12);
         _context.SetMinHeight(Dp(28));
         column.AddView(_context, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
+        if (plan.IsContinuous) _context.Visibility = ViewStates.Gone;
+        if (plan.HasTargetChoice)
+            _target = new TargetCueView(context) { Rotation = plan.VerticalTarget ? -90f : 0f };
+        if (plan.IsContinuous)
+            column.AddView(_target!, new LinearLayout.LayoutParams(LayoutParams.MatchParent, Dp(64)));
         var stage = new FrameLayout(context);
         column.AddView(stage, new LinearLayout.LayoutParams(LayoutParams.MatchParent, 0, 1));
         _cue = Text(context, 28);
@@ -71,7 +79,9 @@ internal sealed class ReactionDrillView : FrameLayout
             player.Prepared += (_, _) =>
             {
                 if (_released) return;
-                if (action.DurationSeconds * 1000 > player.Duration + 100) { Fail(); return; }
+                if (action.DurationSeconds * 1000 > player.Duration + 100 ||
+                    (plan.IsContinuous && Math.Abs(action.DurationSeconds * 1000 - player.Duration) > 100))
+                { Fail(); return; }
                 player.SetVolume(0f, 0f);
                 player.Looping = false;
                 Prepared(actionIndex);
@@ -99,12 +109,12 @@ internal sealed class ReactionDrillView : FrameLayout
                 try { if (player.IsPlaying) player.Pause(); } catch (Exception) { }
                 // A recreated texture prepares again; this never advances work.
                 _onError();
-            }, () => FitVideo(video));
+            }, () => FitVideo(video), plan.IsContinuous ? onFrame : null);
             _listeners.Add(listener);
             video.SurfaceTextureListener = listener;
             stage.AddView(video, new LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
 
-            if (plan.IsDirectional) continue;
+            if (plan.UsesSameMovement) continue;
 
             var card = new LinearLayout(context) { Orientation = Orientation.Vertical, Focusable = true };
             card.ContentDescription = $"Preview {action.Label}";
@@ -146,7 +156,9 @@ internal sealed class ReactionDrillView : FrameLayout
                 { LeftMargin = Dp(2), RightMargin = Dp(2) });
         }
         stage.AddView(_cue, new LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
-        if (!plan.IsDirectional)
+        if (_target is not null && !plan.IsContinuous)
+            stage.AddView(_target, new LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent));
+        if (!plan.UsesSameMovement)
             column.AddView(cards, new LinearLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.WrapContent));
         else
             cards.Dispose();
@@ -194,12 +206,18 @@ internal sealed class ReactionDrillView : FrameLayout
     public void Render(ReactionDrill? drill, bool mirror)
     {
         if (_released) return;
+        if (_plan.IsContinuous)
+        {
+            RenderContinuous(drill, mirror);
+            return;
+        }
         if (_previewEnabled) SetPreviewEnabled(false);
         foreach (View card in _cards) card.Clickable = false;
         bool reverse = drill?.Reverse == true;
         _context.Text = _plan.Protocol switch
         {
             "DirectionalContext" => drill?.FollowOutside == true ? "Follow the outer arrows" : "Follow the middle arrow",
+            "TargetChoice" => _plan.Instruction,
             "StopOnly" => "3 · 2 · 1 → action; STOP → stay",
             "ContextChoice" => reverse ? "⇄  Reverse" : "→  In order",
             _ => "Number → action",
@@ -211,7 +229,7 @@ internal sealed class ReactionDrillView : FrameLayout
         {
             float scale = mirror ^ _plan.Actions[index].Mirror ? -1f : 1f;
             _videos[index].ScaleX = scale;
-            if (!_plan.IsDirectional)
+            if (!_plan.UsesSameMovement)
             {
                 int number = reverse ? _players.Length - index : index + 1;
                 _labels[index].Text = _plan.Actions[index].Label;
@@ -229,12 +247,51 @@ internal sealed class ReactionDrillView : FrameLayout
             }
             catch (Exception) { Fail(); return; }
         }
-        _cue.Visibility = active >= 0 ? ViewStates.Invisible : ViewStates.Visible;
+        _cue.Visibility = active >= 0 || _target is not null ? ViewStates.Invisible : ViewStates.Visible;
         _cue.Text = drill?.GetCue(mirror) ?? "Ready";
+        if (_target is not null)
+        {
+            _target.Visibility = active >= 0 || drill?.Phase == "Complete" ? ViewStates.Invisible : ViewStates.Visible;
+            _target.SetCue(drill, mirror);
+        }
         _cue.TextSize = drill?.Phase is "Prompt" or "Countdown" or "Stop"
             ? (_plan.IsDirectional ? 44 : 64) : 28;
         _cue.SetTextColor(drill?.Phase is "Prompt" or "Countdown"
             ? Color.Rgb(37, 122, 73) : Color.Rgb(32, 35, 38));
+    }
+
+    public bool AdvanceLoop(ReactionDrill drill, long remaining)
+    {
+        if (!Ready) return false;
+        try
+        {
+            MediaPlayer player = _players[0];
+            return drill.AdvanceLoop(player.CurrentPosition, player.Duration, remaining);
+        }
+        catch (Java.Lang.IllegalStateException) { Fail(); return false; }
+    }
+
+    private void RenderContinuous(ReactionDrill? drill, bool mirror)
+    {
+        _videos[0].Alpha = 1f;
+        _cue.Visibility = ViewStates.Invisible;
+        if (_target is not null)
+        {
+            _target.Visibility = drill is null || drill.Phase == "Complete"
+                ? ViewStates.Invisible : ViewStates.Visible;
+            if (_target.Visibility == ViewStates.Visible) _target.SetCue(drill, mirror);
+        }
+        if (drill is null || !Ready) return;
+        _previewEnabled = false;
+        LoopMirrored = drill.LoopMirrored;
+        _videos[0].ScaleX = mirror ^ LoopMirrored ? -1f : 1f;
+        try
+        {
+            MediaPlayer player = _players[0];
+            player.Looping = true;
+            if (!player.IsPlaying) player.Start();
+        }
+        catch (Java.Lang.IllegalStateException) { Fail(); }
     }
 
     public bool Frozen { get; private set; }
@@ -242,6 +299,7 @@ internal sealed class ReactionDrillView : FrameLayout
     {
         if (_released) return;
         Frozen = true;
+        if (_plan.IsContinuous && _target is not null) _target.Visibility = ViewStates.Invisible;
         _previewEnabled = false;
         foreach (View card in _cards) card.Clickable = false;
         foreach (MediaPlayer player in _players)
@@ -254,8 +312,14 @@ internal sealed class ReactionDrillView : FrameLayout
     public void ResetPlayback()
     {
         if (_released) return;
-        Frozen = false;
         _activeIndex = -1;
+        if (_plan.IsContinuous)
+        {
+            Freeze();
+            Frozen = false;
+            return;
+        }
+        Frozen = false;
         for (int index = 0; index < _players.Length; index++)
         {
             _videos[index].Alpha = 0f;
@@ -301,6 +365,7 @@ internal sealed class ReactionDrillView : FrameLayout
             catch (Exception) { Fail(); return; }
         }
         _cue.Visibility = ViewStates.Invisible;
+        if (_target is not null) _target.Visibility = ViewStates.Invisible;
     }
 
     public void Release()
@@ -314,12 +379,74 @@ internal sealed class ReactionDrillView : FrameLayout
         foreach (Bitmap bitmap in _bitmaps) bitmap.Dispose();
     }
 
-    private sealed class SurfaceListener(Action<SurfaceTexture> available, Action unavailable, Action resized)
+    private sealed class TargetCueView : View
+    {
+        private readonly Paint _paint = new(PaintFlags.AntiAlias);
+        private readonly Color _background;
+        private int _firstColumn = 1;
+        private int _secondColumn = 1;
+        private int _activeDot = -1;
+        private bool _isPrompt;
+
+        public TargetCueView(Context context) : base(context)
+        {
+            _background = new Color(context.GetColor(Resource.Color.media_background));
+            ImportantForAccessibility = ImportantForAccessibility.Yes;
+            AccessibilityLiveRegion = AccessibilityLiveRegion.Polite;
+        }
+
+        public void SetCue(ReactionDrill? drill, bool mirror)
+        {
+            (_firstColumn, _secondColumn) = drill?.GetTargetColumns(mirror) ?? (1, 1);
+            _activeDot = drill?.CuedTargetIndex ?? -1;
+            _isPrompt = drill?.Phase == "Prompt";
+            ContentDescription = drill?.GetCue(mirror) ?? "Ready";
+            Invalidate();
+        }
+
+        protected override void OnDraw(Canvas canvas)
+        {
+            base.OnDraw(canvas);
+            float density = Resources!.DisplayMetrics!.Density;
+            float spacing = Math.Min(Width * 0.21f, 62f * density);
+            DrawTrack(canvas, Height / 2f - 20f * density, spacing, _firstColumn, _activeDot == 0);
+            DrawTrack(canvas, Height / 2f + 20f * density, spacing, _secondColumn, _activeDot == 1);
+        }
+
+        private void DrawTrack(Canvas canvas, float y, float spacing, int column, bool selected)
+        {
+            float density = Resources!.DisplayMetrics!.Density;
+            float center = Width / 2f;
+            float radius = 9f * density;
+            float x = center + (column - 1) * spacing;
+            _paint.SetStyle(Paint.Style.Stroke);
+            _paint.StrokeWidth = density;
+            _paint.Color = Color.Rgb(188, 192, 185);
+            canvas.DrawLine(center - spacing - radius, y, center + spacing + radius, y, _paint);
+
+            _paint.SetStyle(Paint.Style.Fill);
+            _paint.Color = selected ? (_isPrompt ? Color.Rgb(37, 122, 73) : Color.Rgb(119, 126, 117)) : _background;
+            canvas.DrawCircle(x, y, radius, _paint);
+            if (selected) return;
+            _paint.SetStyle(Paint.Style.Stroke);
+            _paint.StrokeWidth = 2f * density;
+            _paint.Color = Color.Rgb(133, 137, 132);
+            canvas.DrawCircle(x, y, radius, _paint);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _paint.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    private sealed class SurfaceListener(Action<SurfaceTexture> available, Action unavailable, Action resized, Action? updated)
         : Java.Lang.Object, TextureView.ISurfaceTextureListener
     {
         public void OnSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) => available(surface);
         public bool OnSurfaceTextureDestroyed(SurfaceTexture surface) { unavailable(); return true; }
         public void OnSurfaceTextureSizeChanged(SurfaceTexture surface, int width, int height) => resized();
-        public void OnSurfaceTextureUpdated(SurfaceTexture surface) { }
+        public void OnSurfaceTextureUpdated(SurfaceTexture surface) => updated?.Invoke();
     }
 }

@@ -2,6 +2,8 @@
     # Every retained direct source is reviewed footage of an actual person,
     # except for the separately reviewed internally invisible training below.
     ReviewedExternal = @(
+        1758,
+        1752, 1753, 1754, 1755, 1756, 1757,
         1734, 1735, 1736, 1737, 1738, 1739, 1740,
         1730, 1731, 1732, 1733,
         1726, 1727, 1728, 1729,

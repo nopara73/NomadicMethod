@@ -32,7 +32,8 @@ public static class CatalogMigrationRules
     // Revision 110 restores Hard Floor eligibility for the owner-reviewed
     // fixed-thumb drills and Deep-Squat Walk.
     // Revision 111 replaces mixed reaction menus for new workouts.
-    public const int CurrentCatalogRevision = 111;
+    // Revision 112 replaces arrow-cue variants with reviewed standalone exercises.
+    public const int CurrentCatalogRevision = 112;
     private const int HardFloorSlipperinessCatalogRevision = 53;
     private const int ReusedShyAuditCatalogRevision = 70;
     private const int LastCumulativeWorkoutStateRevision = 3;

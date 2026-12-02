@@ -73,7 +73,7 @@ public sealed class HardFloorLocomotionReviewTests
         }
         foreach (int id in new[] { 32, 187, 418, 1050, 1295 })
             Assert.True(WorkoutModifierPolicy.IsCompatible(byId[id], Profile));
-        Assert.Equal(16, catalog.Where(exercise => exercise.SequenceBlocks.Length > 0 &&
+        Assert.Equal(17, catalog.Where(exercise => exercise.SequenceBlocks.Length > 0 &&
                 exercise.LocomotionSpace == LocomotionSpace.Room && exercise.SequenceBlocks.All(block =>
                     WorkoutModifierPolicy.IsCompatible(byId[block.ExerciseId], Profile)))
             .Select(WorkoutModifierPolicy.GetSessionMovementId).Distinct().Count());

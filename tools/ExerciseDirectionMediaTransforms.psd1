@@ -25,4 +25,6 @@
     1508 = @{ Mode = 'HorizontalMirror' }
     1533 = @{ Mode = 'HorizontalMirror' }
     1535 = @{ Mode = 'HorizontalMirror' }
+
+    1753 = @{ Mode = 'ReviewedSourceSegment'; StartSeconds = 9.533333; DurationSeconds = 1.666667; Crop = 'crop=616:368:12:98,pad=616:616:0:124:black' }
 }

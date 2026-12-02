@@ -241,7 +241,8 @@
     "locomotionSpace": "None",
     "maxSpaceMeters": 2,
     "equipment": "None",
-    "silent": true
+    "silent": true,
+    "sessionMovementId": 20
   },
   {
     "id": 21,
@@ -5070,7 +5071,8 @@
     "locomotionSpace": "None",
     "maxSpaceMeters": 2,
     "equipment": "None",
-    "silent": true
+    "silent": true,
+    "sessionMovementId": 20
   },
   {
     "id": 180,
@@ -11160,7 +11162,8 @@
     "locomotionSpace": "None",
     "maxSpaceMeters": 2,
     "equipment": "None",
-    "silent": true
+    "silent": true,
+    "sessionMovementId": 529
   },
   {
     "id": 377,
@@ -11529,7 +11532,8 @@
     "locomotionSpace": "None",
     "maxSpaceMeters": 2,
     "equipment": "None",
-    "silent": true
+    "silent": true,
+    "sessionMovementId": 393
   },
   {
     "id": 394,
@@ -18572,7 +18576,8 @@
     "locomotionSpace": "None",
     "maxSpaceMeters": 2,
     "equipment": "None",
-    "silent": true
+    "silent": true,
+    "sessionMovementId": 393
   },
   {
     "id": 538,
@@ -25396,7 +25401,8 @@
     "locomotionSpace": "None",
     "maxSpaceMeters": 2,
     "equipment": "None",
-    "silent": true
+    "silent": true,
+    "sessionMovementId": 804
   },
   {
     "id": 958,
@@ -46833,5 +46839,329 @@
     "equipment": "None",
     "silent": true,
     "sessionMovementId": 196
+  },
+  {
+    "id": 1752,
+    "name": "Pilates Roll-Over",
+    "retiredName": null,
+    "video": "exercise_videos/exercise_1752.mp4",
+    "primaryCanonicalGroup": "AbdominalWall",
+    "secondaryCanonicalGroups": [],
+    "practice": "Bodyweight strength",
+    "motionProfile": "PilatesRollOver",
+    "mode": "Repetition",
+    "presentation": "Motion",
+    "holdFramePercent": 0,
+    "sideSequence": "Continuous",
+    "directionSequence": "None",
+    "sequenceBlocks": [
+      {
+        "exerciseId": 1752,
+        "sideCue": "None",
+        "directionCue": "None",
+        "mirrorMedia": false,
+        "mediaSegment": "Full"
+      }
+    ],
+    "insectCompatibility": "Incompatible",
+    "hardFloorCompatibility": "Incompatible",
+    "upperBodyClothingRequirement": "ClothingRequired",
+    "shyCompatibility": "Compatible",
+    "wallRequired": false,
+    "elevationRequired": false,
+    "jumpPlatformRequired": false,
+    "soleWallContactRequired": false,
+    "mirrorRelationship": "Agnostic",
+    "minimumMirrorCoverage": "None",
+    "score": 0,
+    "muscularDemand": 2,
+    "reactionCueLevel": 0,
+    "onlyFeetTouchGround": false,
+    "floorContactPoints": "Feet, Hands, Forearms, Elbows, Head, Torso, Shoulders, Hips, Thighs, LowerLegs",
+    "shoeAgnostic": true,
+    "locomotionSpace": "None",
+    "maxSpaceMeters": 2,
+    "equipment": "None",
+    "silent": true
+  },
+  {
+    "id": 1753,
+    "name": "Seated Double-Leg Circles",
+    "retiredName": null,
+    "video": "exercise_videos/exercise_1753.mp4",
+    "primaryCanonicalGroup": "HipFlexors",
+    "secondaryCanonicalGroups": [],
+    "practice": "Bodyweight strength",
+    "motionProfile": "SeatedDoubleLegCircles",
+    "mode": "Repetition",
+    "presentation": "Motion",
+    "holdFramePercent": 0,
+    "sideSequence": "Continuous",
+    "directionSequence": "CounterclockwiseThenClockwise",
+    "sequenceBlocks": [
+      {
+        "exerciseId": 1753,
+        "sideCue": "None",
+        "directionCue": "Counterclockwise",
+        "mirrorMedia": false,
+        "mediaSegment": "FirstDirection"
+      },
+      {
+        "exerciseId": 1753,
+        "sideCue": "None",
+        "directionCue": "Clockwise",
+        "mirrorMedia": false,
+        "mediaSegment": "SecondDirection"
+      }
+    ],
+    "insectCompatibility": "Incompatible",
+    "hardFloorCompatibility": "Compatible",
+    "upperBodyClothingRequirement": "Agnostic",
+    "shyCompatibility": "Compatible",
+    "wallRequired": false,
+    "elevationRequired": false,
+    "jumpPlatformRequired": false,
+    "soleWallContactRequired": false,
+    "mirrorRelationship": "Agnostic",
+    "minimumMirrorCoverage": "None",
+    "score": 0,
+    "muscularDemand": 2,
+    "reactionCueLevel": 0,
+    "onlyFeetTouchGround": false,
+    "floorContactPoints": "Hands, Hips",
+    "shoeAgnostic": true,
+    "locomotionSpace": "None",
+    "maxSpaceMeters": 2,
+    "equipment": "None",
+    "silent": true
+  },
+  {
+    "id": 1754,
+    "name": "Kneeling Leg Sweeps",
+    "retiredName": null,
+    "video": "exercise_videos/exercise_1754.mp4",
+    "primaryCanonicalGroup": "HipAbductors",
+    "secondaryCanonicalGroups": [],
+    "practice": "Reaction training",
+    "motionProfile": "KneelingLegSweeps",
+    "mode": "Repetition",
+    "presentation": "Motion",
+    "holdFramePercent": 0,
+    "sideSequence": "Continuous",
+    "directionSequence": "None",
+    "sequenceBlocks": [
+      {
+        "exerciseId": 1754,
+        "sideCue": "None",
+        "directionCue": "None",
+        "mirrorMedia": false,
+        "mediaSegment": "Full"
+      }
+    ],
+    "insectCompatibility": "Incompatible",
+    "hardFloorCompatibility": "Incompatible",
+    "upperBodyClothingRequirement": "Agnostic",
+    "shyCompatibility": "Compatible",
+    "wallRequired": false,
+    "elevationRequired": false,
+    "jumpPlatformRequired": false,
+    "soleWallContactRequired": false,
+    "mirrorRelationship": "Agnostic",
+    "minimumMirrorCoverage": "None",
+    "score": 0,
+    "muscularDemand": 1,
+    "reactionCueLevel": 5,
+    "onlyFeetTouchGround": false,
+    "floorContactPoints": "Feet, Hands, Knees, LowerLegs",
+    "shoeAgnostic": true,
+    "locomotionSpace": "None",
+    "maxSpaceMeters": 2,
+    "equipment": "None",
+    "silent": true
+  },
+  {
+    "id": 1755,
+    "name": "Skater Squats",
+    "retiredName": null,
+    "video": "exercise_videos/exercise_1755.mp4",
+    "primaryCanonicalGroup": "MedialAndDeepKneeExtensors",
+    "secondaryCanonicalGroups": [
+      "LateralKneeExtensors",
+      "GlutealExtensors"
+    ],
+    "practice": "Reaction training",
+    "motionProfile": "SkaterSquats",
+    "mode": "Repetition",
+    "presentation": "Motion",
+    "holdFramePercent": 0,
+    "sideSequence": "Continuous",
+    "directionSequence": "None",
+    "sequenceBlocks": [
+      {
+        "exerciseId": 1755,
+        "sideCue": "None",
+        "directionCue": "None",
+        "mirrorMedia": false,
+        "mediaSegment": "Full"
+      }
+    ],
+    "insectCompatibility": "Incompatible",
+    "hardFloorCompatibility": "Compatible",
+    "upperBodyClothingRequirement": "Agnostic",
+    "shyCompatibility": "Compatible",
+    "wallRequired": false,
+    "elevationRequired": false,
+    "jumpPlatformRequired": false,
+    "soleWallContactRequired": false,
+    "mirrorRelationship": "Agnostic",
+    "minimumMirrorCoverage": "None",
+    "score": 0,
+    "muscularDemand": 2,
+    "reactionCueLevel": 5,
+    "onlyFeetTouchGround": true,
+    "floorContactPoints": "Feet",
+    "shoeAgnostic": true,
+    "locomotionSpace": "None",
+    "maxSpaceMeters": 2,
+    "equipment": "None",
+    "silent": true
+  },
+  {
+    "id": 1756,
+    "name": "Standing Trunk Circles",
+    "retiredName": null,
+    "video": "exercise_videos/exercise_1756.mp4",
+    "primaryCanonicalGroup": "AbdominalWall",
+    "secondaryCanonicalGroups": [],
+    "practice": "Reaction training",
+    "motionProfile": "StandingTrunkCircles",
+    "mode": "Repetition",
+    "presentation": "Motion",
+    "holdFramePercent": 0,
+    "sideSequence": "Continuous",
+    "directionSequence": "None",
+    "sequenceBlocks": [
+      {
+        "exerciseId": 1756,
+        "sideCue": "None",
+        "directionCue": "None",
+        "mirrorMedia": false,
+        "mediaSegment": "Full"
+      }
+    ],
+    "insectCompatibility": "Incompatible",
+    "hardFloorCompatibility": "Compatible",
+    "upperBodyClothingRequirement": "Agnostic",
+    "shyCompatibility": "Compatible",
+    "wallRequired": false,
+    "elevationRequired": false,
+    "jumpPlatformRequired": false,
+    "soleWallContactRequired": false,
+    "mirrorRelationship": "Agnostic",
+    "minimumMirrorCoverage": "None",
+    "score": 0,
+    "muscularDemand": 1,
+    "reactionCueLevel": 5,
+    "onlyFeetTouchGround": true,
+    "floorContactPoints": "Feet",
+    "shoeAgnostic": true,
+    "locomotionSpace": "None",
+    "maxSpaceMeters": 2,
+    "equipment": "None",
+    "silent": true
+  },
+  {
+    "id": 1757,
+    "name": "Standing Trunk Bends",
+    "retiredName": null,
+    "video": "exercise_videos/exercise_1757.mp4",
+    "primaryCanonicalGroup": "SpinalExtensors",
+    "secondaryCanonicalGroups": [
+      "PosteriorThighAndKneeFlexors"
+    ],
+    "practice": "Reaction training",
+    "motionProfile": "StandingTrunkBends",
+    "mode": "Repetition",
+    "presentation": "Motion",
+    "holdFramePercent": 0,
+    "sideSequence": "Continuous",
+    "directionSequence": "None",
+    "sequenceBlocks": [
+      {
+        "exerciseId": 1757,
+        "sideCue": "None",
+        "directionCue": "None",
+        "mirrorMedia": false,
+        "mediaSegment": "Full"
+      }
+    ],
+    "insectCompatibility": "Incompatible",
+    "hardFloorCompatibility": "Compatible",
+    "upperBodyClothingRequirement": "Agnostic",
+    "shyCompatibility": "Compatible",
+    "wallRequired": false,
+    "elevationRequired": false,
+    "jumpPlatformRequired": false,
+    "soleWallContactRequired": false,
+    "mirrorRelationship": "Agnostic",
+    "minimumMirrorCoverage": "None",
+    "score": 0,
+    "muscularDemand": 1,
+    "reactionCueLevel": 5,
+    "onlyFeetTouchGround": true,
+    "floorContactPoints": "Feet",
+    "shoeAgnostic": true,
+    "locomotionSpace": "None",
+    "maxSpaceMeters": 2,
+    "equipment": "None",
+    "silent": true
+  },
+  {
+    "id": 1758,
+    "name": "Lateral Squat Wave",
+    "retiredName": null,
+    "video": "exercise_videos/exercise_1758.mp4",
+    "primaryCanonicalGroup": "MedialAndDeepKneeExtensors",
+    "secondaryCanonicalGroups": [
+      "LateralKneeExtensors",
+      "GlutealExtensors",
+      "MajorHipAdductors"
+    ],
+    "practice": "Reaction training",
+    "motionProfile": "LateralSquatWave",
+    "mode": "Repetition",
+    "presentation": "Motion",
+    "holdFramePercent": 0,
+    "sideSequence": "Continuous",
+    "directionSequence": "None",
+    "sequenceBlocks": [
+      {
+        "exerciseId": 1758,
+        "sideCue": "None",
+        "directionCue": "None",
+        "mirrorMedia": false,
+        "mediaSegment": "Full"
+      }
+    ],
+    "insectCompatibility": "Incompatible",
+    "hardFloorCompatibility": "Compatible",
+    "upperBodyClothingRequirement": "Agnostic",
+    "shyCompatibility": "Compatible",
+    "wallRequired": false,
+    "elevationRequired": false,
+    "jumpPlatformRequired": false,
+    "soleWallContactRequired": false,
+    "mirrorRelationship": "Agnostic",
+    "minimumMirrorCoverage": "None",
+    "score": 0,
+    "muscularDemand": 1,
+    "reactionCueLevel": 5,
+    "onlyFeetTouchGround": true,
+    "floorContactPoints": "Feet",
+    "shoeAgnostic": true,
+    "locomotionSpace": "Room",
+    "maxSpaceMeters": 6,
+    "equipment": "None",
+    "silent": true
   }
 ]

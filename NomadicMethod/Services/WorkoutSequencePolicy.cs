@@ -6,6 +6,7 @@ namespace NomadicMethod.Services;
 public static class WorkoutSequencePolicy
 {
     public static bool CanUseSingleDirection(Exercise exercise) =>
+        exercise.Id != WorkoutCatalogPolicy.SeatedDoubleLegCirclesId &&
         exercise.DirectionSequence != ExerciseDirectionSequence.None &&
         !exercise.SideSequence.UsesTimedSides() &&
         exercise.SequenceBlocks.Length == 2 &&

@@ -19,7 +19,7 @@ test('context admissions preserve all prior ratings, claims and complete reactio
     .map(([id,levels])=>[id,levels,ratings.trainingCharacteristics.get(id)]);
   assert.equal(rows.length,cases.previousRecordCount);
   assert.equal(createHash('sha256').update(JSON.stringify(rows)).digest('hex'),cases.previousRatingsAndClaimsSha256);
-  assert.deepEqual({...document,
+  assert.deepEqual({version:document.version,
     families:document.families.filter(f=>frozen.families.some(old=>old.id===f.id)),
     plans:document.plans.filter(p=>frozen.plans.some(old=>old.exerciseId===p.exerciseId))},frozen);
 });
@@ -41,8 +41,14 @@ for(const entry of cases.families) test(`context family ${entry.family} uses exa
   assert.deepEqual(ratings.get(entry.id)[8],[1,3,4,5]);
 });
 
-for(const profile of cases.closedProfiles) test(`fully assessed level 5 has five complete choices under ${profile.modifiers}`,()=>{
-  for(const minutes of cases.durations){
+const olderProfiles=read('../../docs/catalog-audit/context-response-coverage-2026-10-31.json')
+  .remainingProfiles;
+const profiles=[
+  ...cases.closedProfiles.map(profile=>({...profile,durations:cases.durations})),
+  ...olderProfiles,
+];
+for(const profile of profiles) test(`fully assessed level ${profile.level} has five complete choices under ${profile.modifiers}`,()=>{
+  for(const minutes of profile.durations){
     const session=WorkoutSession.createForApplication(catalog,createDefaultState(),()=>0.42,()=>1,ratings);
     session.getFitnessSelectionZones=()=>FITNESS_DIMENSIONS.map(()=>[profile.level]);
     session.startWorkout(minutes,profile.modifiers);

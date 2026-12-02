@@ -3817,6 +3817,9 @@ foreach ($entry in $exerciseDirectionSequences.GetEnumerator()) {
         $oppositeMedia = $externalExerciseMedia[$exerciseId].Clone()
         $oppositeMedia.StartSeconds = $transform.StartSeconds
         $oppositeMedia.DurationSeconds = $transform.DurationSeconds
+        if ($transform.ContainsKey('Crop')) {
+            $oppositeMedia.Crop = [string]$transform.Crop
+        }
         $oppositeGifPath = Join-Path $tempRoot "opposite-$exerciseId.gif"
         $exactSecondVideoPath = Join-Path $tempRoot "opposite-$exerciseId.mp4"
         New-ExternalExerciseGif -ExerciseId $exerciseId `

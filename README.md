@@ -501,7 +501,8 @@ Sequence structure is derived from the demonstrated movement:
   one block.
 - Side-specific or fixed-lead work uses consecutive side/stance blocks.
 - Direction-specific work uses consecutive direction blocks at 30 minutes and
-  above; shorter new workouts may select the first complete non-sided direction.
+  above. Shorter workouts may select the first complete non-sided direction.
+  Seated Double-Leg Circles always use two consecutive blocks for both directions.
 - A side-by-direction movement may therefore require four blocks.
 - A worthwhile alternating integration may follow the two isolated sides;
   awkward or redundant variants are omitted.

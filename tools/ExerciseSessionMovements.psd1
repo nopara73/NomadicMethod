@@ -9,7 +9,8 @@
         '612' = @(612, 1749) # The cue changes only the side of the existing movement.
         '295' = @(295, 1748) # The cue changes only the side of the existing movement.
         '146' = @(146, 1742) # Hip-hinge response protocol; no new physical identity.
-        '804' = @(804, 1744, 1745) # Trunk response protocol; no new physical identity.
+        '20' = @(20, 179) # Opposite-side demonstrations of the same standing rear-leg raise.
+        '804' = @(804, 954, 1744, 1745) # The same alternating torso twist with different arm reaches or cues.
         '784' = @(784, 1740)
         '740' = @(740, 1738)
         '1522' = @(1522, 1734)
@@ -33,7 +34,8 @@
         '948' = @(948, 949) # Natural diagonal wood chop, upward and downward naming variants
         '568' = @(568, 633) # Toes-on-wall calf stretch
         '143' = @(143, 538) # Reverse lunge followed by a front kick
-        '529' = @(529, 539) # Single-leg hip hinge with rear leg extension
+        '529' = @(367, 529, 539) # Single-leg hip hinge with rear leg extension
+        '393' = @(393, 537) # Single-leg hip hinge that finishes with a knee drive
         '211' = @(211, 233) # Straight-elbow assisted wrist-flexion stretch
         '187' = @(187, 252, 253, 254, 562, 566, 581, 582, 1743) # Standing calf raises, including neutral and toe-angle variants
         '153' = @(153, 603) # Wall-supported straight-leg hip extension

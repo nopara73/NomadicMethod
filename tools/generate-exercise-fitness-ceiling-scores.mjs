@@ -4,7 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { resolveReactionDrills } from '../web/reaction-drills.js';
-import { getWorkoutCatalog } from '../web/workout.js';
+import { getWorkoutCatalog, STANDALONE_EXERCISE_ADMISSION_REVISION } from '../web/workout.js';
 import { calculateFavouriteFitnessProfile, parseFitnessRatings } from '../web/fitness-profile.js';
 
 export const dimensions = Object.freeze([
@@ -90,7 +90,7 @@ export function buildAudit(catalog, assessment, { catalogRevision, catalogSha256
       }
       const protocol = reactionProtocols.get(id)?.protocol;
       const reactionSupport = protocol
-        ? ({ Initiation: [1], StopOnly: [2], TwoChoice: [1,3], FourChoice: [1,3,4], ContextChoice: [1,3,4,5], DirectionalContext: [1,3,4,5] })[protocol]
+        ? ({ Initiation: [1], StopOnly: [2], TwoChoice: [1,3], FourChoice: [1,3,4], ContextChoice: [1,3,4,5], DirectionalContext: [1,3,4,5], TargetChoice: [1,3,4,5] })[protocol]
         : exercise.reactionCueLevel > 0 ? [1,2] : [];
       if (profile.trainingCharacteristics.reactionTime &&
           (!reactionSupport || profile.levels.reactionTime.some(level => !reactionSupport.includes(level)) ||
@@ -122,8 +122,32 @@ export function buildAudit(catalog, assessment, { catalogRevision, catalogSha256
     throw new Error(`Missing explicit assessments: ${missing.map(exercise => exercise.id).join(', ')}.`);
   }
   const rows = [...assigned.values()].sort((a, b) => a.id - b.id);
+  const continuousReactionLevels = {};
+  const review = catalogRevision >= STANDALONE_EXERCISE_ADMISSION_REVISION
+    ? assessment.continuousReactionReview : null;
+  if (review) {
+    if (!Array.isArray(review.exerciseIds) || review.exerciseIds.length === 0 ||
+        new Set(review.exerciseIds).size !== review.exerciseIds.length ||
+        !Array.isArray(review.levels) || review.levels.length === 0 ||
+        review.levels.some((level, i) => ![3, 4, 5].includes(level) || (i > 0 && level <= review.levels[i - 1])) ||
+        typeof review.basis !== 'string' || review.basis.trim().length < 30 ||
+        typeof review.trainingConditions !== 'string' || review.trainingConditions.trim().length < 30) {
+      throw new Error('Continuous reaction training requires reviewed choice levels and exercise IDs.');
+    }
+    for (const id of review.exerciseIds) {
+      if (!assigned.has(id) || assigned.get(id).trainingCharacteristics.reactionTime ||
+          reactionProtocols.get(id)?.protocol !== 'ContinuousTargetChoice') {
+        throw new Error(`Exercise ${id} needs the reviewed continuous reaction protocol for its additional claim.`);
+      }
+      continuousReactionLevels[id] = review.levels;
+    }
+  }
   const selectableIds = new Set(getWorkoutCatalog(catalog, catalogRevision).map(exercise => exercise.id));
-  const selectableRows = rows.filter(row => selectableIds.has(row.id));
+  const selectableRows = rows.filter(row => selectableIds.has(row.id)).map(row =>
+    continuousReactionLevels[row.id] ? {
+      ...row, reactionTime: continuousReactionLevels[row.id],
+      trainingCharacteristics: { ...row.trainingCharacteristics, reactionTime: true },
+    } : row);
   // Training-set coverage and usable heart-derived evidence are different.
   // Use the product calculation so this diagnostic cannot silently count ranges.
   const ratings = parseFitnessRatings(JSON.parse(renderRuntimeRatings(rows)));
@@ -162,6 +186,7 @@ export function buildAudit(catalog, assessment, { catalogRevision, catalogSha256
   }))).filter(cell => cell.missing > 0);
   return {
     rows,
+    continuousReactionLevels,
     summary: {
       scoringVersion: assessment.scoringVersion,
       representation: assessment.representation,
@@ -175,6 +200,7 @@ export function buildAudit(catalog, assessment, { catalogRevision, catalogSha256
       emptyRatingCells: rows.reduce((count, row) => count + dimensions.filter(key => row[key].length === 0).length, 0),
       profileCount: Object.keys(assessment.profiles).length,
       coveragePolicy,
+      ...(review && { continuousReactionReview: review }),
       coverage,
       profileContributorCoverage,
       deficits,
@@ -182,12 +208,13 @@ export function buildAudit(catalog, assessment, { catalogRevision, catalogSha256
   };
 }
 
-export function renderRuntimeRatings(rows) {
+export function renderRuntimeRatings(rows, continuousReactionLevels = {}) {
   return JSON.stringify({
     schemaVersion: 2, dimensions,
     ratings: Object.fromEntries(rows.map(row => [row.id, dimensions.map(key => row[key])])),
     trainingCharacteristics: Object.fromEntries(rows.map(row =>
       [row.id, dimensions.map(key => row.trainingCharacteristics[key])])),
+    ...(Object.keys(continuousReactionLevels).length && { continuousReactionLevels }),
   }) + '\n';
 }
 
@@ -283,7 +310,7 @@ function main() {
     { catalogRevision: Number(revision[1]), catalogSha256, reactionProtocols },
   );
   const outputs = [
-    [options.get('--runtime-output'), renderRuntimeRatings(audit.rows)],
+    [options.get('--runtime-output'), renderRuntimeRatings(audit.rows, audit.continuousReactionLevels)],
     [options.get('--output'), renderScores(audit.rows)],
     [options.get('--coverage-output'), `${JSON.stringify(audit.summary, null, 2)}\n`],
     [options.get('--gap-output'), renderCoverageReport(audit.summary)],

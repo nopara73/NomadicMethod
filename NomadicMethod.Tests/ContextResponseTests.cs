@@ -46,19 +46,56 @@ public sealed class ContextResponseTests
         Assert.True(JsonNode.DeepEquals(frozen,previous));
     }
 
-    private static WorkoutState FullyAssessedFive(Exercise[] catalog,FitnessRatingCatalog ratings)
+    private static WorkoutState FullyAssessed(Exercise[] catalog, FitnessRatingCatalog ratings, int level)
     {
-        var decisions=new List<WorkoutDecisionLog>();var used=new HashSet<int>();
-        for(int axis=0;axis<10;axis++)
+        var feedback = new List<(int ExerciseId, ExerciseOutcome Outcome)>();
+        if (level == 4)
         {
-            Exercise seed=catalog.First(e=>!used.Contains(WorkoutModifierPolicy.GetSessionMovementId(e)) &&
-                ratings.HasTrainingClaim(e.Id,axis) && (ratings[e.Id][axis][^1]==4 || ratings[e.Id][axis].SequenceEqual(new[]{5})));
-            used.Add(WorkoutModifierPolicy.GetSessionMovementId(seed));
-            decisions.Add(new(){RootExerciseId=seed.Id,Outcome=ratings[seed.Id][axis][^1]==4?ExerciseOutcome.TooEasy:ExerciseOutcome.Tick,DecidedAtUnixMilliseconds=axis+1});
+            // Mixed feedback can settle on level four across the rated ranges.
+            feedback.AddRange([
+                (458, ExerciseOutcome.Tick), (1044, ExerciseOutcome.Tick),
+                (1049, ExerciseOutcome.TooEasy), (1052, ExerciseOutcome.TooHard),
+                (1534, ExerciseOutcome.TooEasy), (1603, ExerciseOutcome.Tick),
+                (1612, ExerciseOutcome.TooEasy), (1705, ExerciseOutcome.Tick),
+                (1713, ExerciseOutcome.Tick),
+            ]);
         }
-        var state=new WorkoutState{CatalogRevision=107,WorkoutHistory=[new(){SessionId=1,Status=WorkoutSessionStatus.Interrupted,
-            StartedAtUnixMilliseconds=1,EndedAtUnixMilliseconds=2,WorkoutMinutes=3,StartedBeforeLogging=true,Decisions=decisions}]};
-        Assert.All(FitnessSelectionPolicy.Zones(FitnessProfilePolicy.Inspect(catalog,state,ratings)),zone=>Assert.Equal(new[]{5},zone));
+        else
+        {
+            Assert.Equal(5, level);
+            var used = new HashSet<int>();
+            for (int axis = 0; axis < FitnessProfilePolicy.Dimensions.Length; axis++)
+            {
+                Exercise seed = catalog.First(exercise =>
+                    !used.Contains(WorkoutModifierPolicy.GetSessionMovementId(exercise)) &&
+                    ratings.HasTrainingClaim(exercise.Id, axis) &&
+                    (ratings[exercise.Id][axis][^1] == 4 || ratings[exercise.Id][axis].SequenceEqual(new[] { 5 })));
+                used.Add(WorkoutModifierPolicy.GetSessionMovementId(seed));
+                feedback.Add((seed.Id, ratings[seed.Id][axis][^1] == 4 ? ExerciseOutcome.TooEasy : ExerciseOutcome.Tick));
+            }
+        }
+
+        var state = new WorkoutState
+        {
+            CatalogRevision = 107,
+            WorkoutHistory = [new()
+            {
+                SessionId = 1,
+                Status = WorkoutSessionStatus.Interrupted,
+                StartedAtUnixMilliseconds = 1,
+                EndedAtUnixMilliseconds = feedback.Count + 2,
+                WorkoutMinutes = 3,
+                StartedBeforeLogging = true,
+                Decisions = feedback.Select((decision, index) => new WorkoutDecisionLog
+                {
+                    RootExerciseId = decision.ExerciseId,
+                    Outcome = decision.Outcome,
+                    DecidedAtUnixMilliseconds = index + 2,
+                }).ToList(),
+            }],
+        };
+        Assert.All(FitnessSelectionPolicy.Zones(FitnessProfilePolicy.Inspect(catalog, state, ratings)),
+            zone => Assert.Equal(new[] { level }, zone));
         return state;
     }
 
@@ -68,20 +105,28 @@ public sealed class ContextResponseTests
         using var cases=JsonDocument.Parse(File.ReadAllText(Asset("context-response-cases.json")));
         Exercise[] catalog=Catalog();var ratings=Ratings();var byId=catalog.ToDictionary(e=>e.Id);
         var known=new[]{3,5,7,10,15,20,30}.SelectMany(m=>MassGroupingTaxonomy.GetResolution(m).Groups).ToDictionary(g=>g.Id);
-        foreach(var profile in cases.RootElement.GetProperty("closedProfiles").EnumerateArray())
-        foreach(var duration in cases.RootElement.GetProperty("durations").EnumerateArray())
+        using var historical=JsonDocument.Parse(File.ReadAllText(Asset("context-response-coverage-2026-10-31.json")));
+        var profiles=cases.RootElement.GetProperty("closedProfiles").EnumerateArray()
+            .Select(profile=>(Profile:profile,Durations:cases.RootElement.GetProperty("durations")));
+        profiles=profiles.Concat(historical.RootElement.GetProperty("remainingProfiles").EnumerateArray()
+            .Select(profile=>(Profile:profile,Durations:profile.GetProperty("durations"))));
+        foreach(var (profile,durations) in profiles)
+        foreach(var duration in durations.EnumerateArray())
         {
-            var state=FullyAssessedFive(catalog,ratings);
+            int level=profile.GetProperty("level").GetInt32();
+            var state=FullyAssessed(catalog,ratings,level);
             var service=ExerciseSessionService.CreateForApplication(catalog,new Random(42),()=>DateTimeOffset.FromUnixTimeMilliseconds(1000000),fitnessRatings:ratings);
             int minutes=duration.GetInt32();var modifiers=(WorkoutModifiers)profile.GetProperty("modifiers").GetInt32();
             service.StartWorkout(state,minutes,modifiers);
             Assert.Equal(minutes,service.GetActiveGroups(state).Count);
             var zones=FitnessSelectionPolicy.Zones(FitnessProfilePolicy.Inspect(catalog,state,ratings));
+            var selectionRatings=ratings.ForSelection(state.ActiveCatalogRevision);
             foreach(WorkoutGroup group in service.GetActiveGroups(state))
             {
                 var members=WorkoutSequencePolicy.GetMembers(service.GetSelectedExercise(state,group),byId);
-                Assert.True(FitnessSelectionPolicy.IsSequenceEligible(members.Select(e=>ratings[e.Id]),zones,
-                    members.Select(e=>ratings.GetTrainingCharacteristics(e.Id))));
+                Assert.True(FitnessSelectionPolicy.IsSequenceEligible(members.Select(e=>selectionRatings[e.Id]),zones,
+                    members.Select(e=>selectionRatings.GetTrainingCharacteristics(e.Id))),
+                    $"Level {level}, {modifiers}, {minutes} minutes: slot {group.Id} selected {string.Join(", ", members.Select(e=>e.Id))}.");
             }
             WorkoutGroup[] actual=state.ActiveDurationSelectionGroupIds is { } ids
                 ? ids.Select(id=>known[id]).ToArray():MassGroupingTaxonomy.GetResolution(minutes).Groups.ToArray();

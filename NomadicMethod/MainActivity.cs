@@ -3242,6 +3242,10 @@ public partial class MainActivity : Activity
         };
     }
 
+    private ReactionPlan? GetActiveReactionPlan(int exerciseId) =>
+        _reactionDrillPlans.TryGetValue(exerciseId, out ReactionPlan? plan) &&
+        plan.IsAvailable(_state.ActiveCatalogRevision) ? plan : null;
+
     private void ReleaseReactionDrillView()
     {
         _reactionDrill = null;
@@ -3279,7 +3283,7 @@ public partial class MainActivity : Activity
         _freezeHoldAtEnd = holdDuringMove || holdDuringRest;
         _activeMediaPlayer = null;
 
-        if (_reactionDrillPlans.TryGetValue(exercise.Id, out ReactionPlan? reactionPlan))
+        if (GetActiveReactionPlan(exercise.Id) is { } reactionPlan)
         {
             ClearHoldFrame();
             _exerciseVideo.StopPlayback();
@@ -3312,7 +3316,13 @@ public partial class MainActivity : Activity
                         ApplyCurrentMediaPlaybackState();
                         RevealExerciseMedia();
                     },
-                    () => { if (!_activityDestroyed && generation == _mediaLoadGeneration) ShowMediaError(); });
+                    () => { if (!_activityDestroyed && generation == _mediaLoadGeneration) ShowMediaError(); },
+                    () =>
+                    {
+                        if (!_activityDestroyed && generation == _mediaLoadGeneration &&
+                            _activityResumed && _countdownActive && _lastMovementPhase == MovementPhase.Continuous)
+                            UpdateReactionCue();
+                    });
                 ((FrameLayout)_exerciseMediaCard).AddView(_reactionDrillView, 2,
                     new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
             }
@@ -4378,8 +4388,10 @@ public partial class MainActivity : Activity
             CueMovementRestart();
             AnnouncePhaseForAccessibility(
                 _countdownPanel,
-                _reactionDrillPlans.ContainsKey(_currentExercise!.Id)
-                    ? $"{GetMovementCueDescription(presentation)}, 45 seconds. Respond to the number using the displayed mapping."
+                GetActiveReactionPlan(_currentExercise!.Id) is { } plan
+                    ? plan.IsContinuous
+                        ? "Keep moving. Green chooses the first side of the next pair."
+                        : $"{GetMovementCueDescription(presentation)}, 45 seconds. Respond to the displayed cue."
                     : IsCurrentReactionCueEnabled()
                     ? $"{GetMovementCueDescription(presentation)}, 45 seconds. " +
                         "Move on green. Freeze on red."
@@ -4434,7 +4446,7 @@ public partial class MainActivity : Activity
     private void UpdateReactionCue()
     {
         if (_currentExercise is not null && _reactionDrillView is not null &&
-            _reactionDrillPlans.TryGetValue(_currentExercise.Id, out ReactionPlan? plan))
+            GetActiveReactionPlan(_currentExercise.Id) is { } plan)
         {
             if (!_countdownActive || _lastMovementPhase != MovementPhase.Continuous)
             {
@@ -4442,8 +4454,12 @@ public partial class MainActivity : Activity
                 return;
             }
             long now = Android.OS.SystemClock.ElapsedRealtime();
-            _reactionDrill ??= new ReactionDrill(plan);
-            if (_reactionDrill.Advance(now, Math.Max(0, _countdownEndsAtElapsedMilliseconds - now), _reactionDrillView.Ready))
+            _reactionDrill ??= new ReactionDrill(plan, loopMirrored: _reactionDrillView.LoopMirrored);
+            long remaining = Math.Max(0, _countdownEndsAtElapsedMilliseconds - now);
+            bool cueChanged = plan.IsContinuous
+                ? _reactionDrillView.AdvanceLoop(_reactionDrill, remaining)
+                : _reactionDrill.Advance(now, remaining, _reactionDrillView.Ready);
+            if (cueChanged)
             {
                 if (_reactionDrill.Phase == "Reset") _reactionDrillView.ResetPlayback();
                 _reactionDrillView.Render(_reactionDrill,

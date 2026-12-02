@@ -10,10 +10,20 @@ export const REACTION_STOP_DELAY_MAX_MS = 800;
 export const REACTION_STOP_PROBABILITY = 0.25;
 
 export const isDirectionalReaction = plan => plan.protocol === 'DirectionalContext';
+export const isTargetChoice = plan => plan.protocol === 'TargetChoice';
+export const isContinuousTargetChoice = plan => plan.protocol === 'ContinuousTargetChoice';
+export const hasTargetChoice = plan => isTargetChoice(plan) || isContinuousTargetChoice(plan);
+export const usesSameMovement = plan => isDirectionalReaction(plan) || hasTargetChoice(plan);
+
+const areMirroredActions = (first, second) => first.video === second.video &&
+  first.preview === second.preview && first.durationSeconds === second.durationSeconds && first.mirror !== second.mirror;
 
 export function resolveReactionDrills(document, catalog) {
   if (document?.version !== 1 || !Array.isArray(document.families) ||
-      !Array.isArray(document.plans)) throw new Error("Invalid reaction drill asset.");
+      !Array.isArray(document.plans) ||
+      (document.continuousPlans != null && !Array.isArray(document.continuousPlans))) {
+    throw new Error("Invalid reaction drill asset.");
+  }
   const result = new Map();
   const families = new Map(document.families.map(family => [family.id, family]));
   if (families.size !== document.families.length || document.families.some(family =>
@@ -24,9 +34,11 @@ export function resolveReactionDrills(document, catalog) {
     const family = families.get(plan.familyId);
     const exercise = catalog.find(item => item.id === plan.exerciseId);
     const directional = isDirectionalReaction(plan);
-    const count = { Initiation: 1, StopOnly: 1, TwoChoice: 2, FourChoice: 4, ContextChoice: 4, DirectionalContext: 2 }[plan.protocol];
+    const count = { Initiation: 1, StopOnly: 1, TwoChoice: 2, FourChoice: 4, ContextChoice: 4, DirectionalContext: 2, TargetChoice: 2 }[plan.protocol];
     if (!Number.isInteger(plan.exerciseId) || result.has(plan.exerciseId) || !count ||
-        family?.actions.length !== (directional ? 2 : 4) || !exercise || exercise.practice !== 'Reaction training' ||
+        (plan.verticalTarget !== undefined && (typeof plan.verticalTarget !== "boolean" || (plan.verticalTarget && !isTargetChoice(plan)))) ||
+        (isTargetChoice(plan) && (typeof plan.instruction !== "string" || !plan.instruction.trim())) ||
+        family?.actions.length !== (usesSameMovement(plan) ? 2 : 4) || !exercise || exercise.practice !== 'Reaction training' ||
         !(exercise.reactionCueLevel > 0)) throw new Error("Invalid reaction plan.");
     const actions = family.actions.slice(0, count).map(action => {
       const source = catalog.find(item => item.id === action.sourceId);
@@ -41,10 +53,17 @@ export function resolveReactionDrills(document, catalog) {
     if (directional) {
       const [left, right] = actions;
       const source = catalog.find(item => item.id === left.sourceId);
-      if (right.sourceId !== source.id || left.video !== right.video || left.preview !== right.preview ||
-          left.durationSeconds !== right.durationSeconds || left.mirror === right.mirror ||
+      if (right.sourceId !== source.id || !areMirroredActions(left, right) ||
           exercise.sessionMovementId !== (source.sessionMovementId > 0 ? source.sessionMovementId : source.id)) {
         throw new Error('A directional reaction needs both sides of one movement.');
+      }
+    }
+    if (isTargetChoice(plan)) {
+      const [first, second] = actions;
+      const separateClips = !first.mirror && !second.mirror && first.video !== second.video && first.preview !== second.preview;
+      const mirroredClip = !plan.verticalTarget && areMirroredActions(first, second);
+      if (first.sourceId !== exercise.id || second.sourceId !== exercise.id || (!separateClips && !mirroredClip)) {
+        throw new Error('A target exercise needs two exact directions of the same movement.');
       }
     }
     const claims = [exercise.primaryCanonicalGroup, ...exercise.secondaryCanonicalGroups];
@@ -54,6 +73,36 @@ export function resolveReactionDrills(document, catalog) {
       return claims.some(group => !trained.includes(group));
     })) throw new Error('Invalid reaction training claim: every response must train each claimed muscle.');
     result.set(plan.exerciseId, Object.freeze({ ...plan, actions: Object.freeze(actions) }));
+  }
+  for (const definition of document.continuousPlans ?? []) {
+    const exercise = catalog.find(item => item.id === definition.exerciseId);
+    const block = exercise?.sequenceBlocks?.[0];
+    if (!exercise || exercise.mode !== 'Repetition' || exercise.presentation !== 'Motion' ||
+        exercise.sideSequence !== 'Alternating' || exercise.sequenceBlocks?.length !== 1 ||
+        block.exerciseId !== exercise.id || block.mirrorMedia ||
+        (block.sideCue ?? 'None') !== 'None' || (block.directionCue ?? 'None') !== 'None' ||
+        (block.mediaSegment ?? 'Full') !== 'Full' ||
+        !['Left', 'Right'].includes(definition.firstSide) ||
+        typeof definition.leadCue !== 'string' || definition.leadCue.split('{side}').length !== 2 ||
+        !Number.isFinite(definition.durationSeconds) || definition.durationSeconds <= 0.7 ||
+        definition.durationSeconds > 10 || !/^[0-9a-f]{64}$/.test(definition.videoSha256) ||
+        result.has(exercise.id)) {
+      throw new Error('A continuous cue needs one reviewed alternating movement.');
+    }
+    result.set(exercise.id, Object.freeze({
+      exerciseId: exercise.id,
+      protocol: 'ContinuousTargetChoice',
+      loopFirstSide: definition.firstSide === 'Left' ? 0 : 1,
+      loopLeadCue: definition.leadCue,
+      actions: Object.freeze([Object.freeze({
+        sourceId: exercise.id,
+        label: exercise.name,
+        video: exercise.video,
+        videoSha256: definition.videoSha256,
+        durationSeconds: definition.durationSeconds,
+        mirror: false,
+      })]),
+    }));
   }
   if (catalog.some(item => item.practice === 'Reaction training' && !result.has(item.id))) {
     throw new Error('Missing reaction plan.');
@@ -68,7 +117,7 @@ function unit(random) {
 }
 
 export class ReactionDrill {
-  constructor(plan, random = Math.random) {
+  constructor(plan, random = Math.random, loopMirrored = false) {
     this.plan = plan;
     this.random = random;
     this.phase = "Idle";
@@ -77,14 +126,19 @@ export class ReactionDrill {
     this.outsideDirection = 0;
     this.number = 0;
     this.actionIndex = -1;
+    this.previousTarget = -1;
+    this.repeatedTargets = 0;
     this.deadline = 0;
+    this.lastLoopPosition = -1;
+    this.loopCueLead = 0;
+    this.loopMirrored = loopMirrored;
   }
 
   beginReady(now, remaining) {
     this.number = 0;
     this.actionIndex = -1;
     this.reverse = this.plan.protocol === "ContextChoice" && unit(this.random) >= 0.5;
-    this.followOutside = isDirectionalReaction(this.plan) && unit(this.random) >= 0.5;
+    this.followOutside = usesSameMovement(this.plan) && unit(this.random) >= 0.5;
     const wait = REACTION_WAIT_MIN_MS + Math.floor(unit(this.random) *
       (REACTION_WAIT_MAX_MS - REACTION_WAIT_MIN_MS + 1));
     const longest = Math.max(...this.plan.actions.map(action => action.durationSeconds * 1000));
@@ -94,7 +148,7 @@ export class ReactionDrill {
   }
 
   advance(now, remaining, mediaReady = true) {
-    if (!mediaReady) return false;
+    if (!mediaReady || isContinuousTargetChoice(this.plan)) return false;
     if (this.plan.protocol === 'StopOnly') return this.advanceStopOnly(now, remaining);
     const previous = this.phase;
     if (this.phase === "Idle") this.beginReady(now, remaining);
@@ -105,9 +159,10 @@ export class ReactionDrill {
           this.phase = "Complete";
         } else {
           this.number = Math.floor(unit(this.random) * this.plan.actions.length) + 1;
-          if (isDirectionalReaction(this.plan)) {
+          if (usesSameMovement(this.plan)) {
             this.outsideDirection = Math.floor(unit(this.random) * 2);
             this.actionIndex = this.followOutside ? this.outsideDirection : this.number - 1;
+            if (isTargetChoice(this.plan)) this.limitRepeatedTarget();
           } else {
             this.actionIndex = this.reverse ? this.plan.actions.length - this.number : this.number - 1;
           }
@@ -125,6 +180,45 @@ export class ReactionDrill {
       } else if (this.phase === "Reset") this.beginReady(now, remaining);
     }
     return previous !== this.phase;
+  }
+
+  // The filmed pair keeps playing while the cue chooses its next leading side.
+  // Only a real media wrap can switch the demonstration.
+  advanceLoop(position, duration, remaining) {
+    if (!isContinuousTargetChoice(this.plan) || duration <= 700 || position < 0 || position >= duration) return false;
+    const wrapped = this.lastLoopPosition >= 0 && this.lastLoopPosition - position > duration / 2;
+    const beginsLoop = this.lastLoopPosition < 0 || wrapped;
+    this.lastLoopPosition = position;
+    const untilWrap = duration - position;
+    if (beginsLoop) {
+      if (wrapped && this.phase === 'Prompt') this.loopMirrored = this.actionIndex !== this.plan.loopFirstSide;
+      this.loopCueLead = 450 + Math.floor(unit(this.random) * 251);
+      this.phase = untilWrap > this.loopCueLead && remaining >= untilWrap + duration ? 'Ready' : 'Complete';
+      if (this.phase === 'Ready') this.followOutside = unit(this.random) >= 0.5;
+      return true;
+    }
+    if (this.phase !== 'Ready' || untilWrap > this.loopCueLead) return false;
+    if (untilWrap < 350 || remaining < untilWrap + duration) {
+      this.phase = 'Complete';
+      return true;
+    }
+    this.number = Math.floor(unit(this.random) * 2) + 1;
+    this.outsideDirection = Math.floor(unit(this.random) * 2);
+    this.actionIndex = this.followOutside ? this.outsideDirection : this.number - 1;
+    this.limitRepeatedTarget();
+    this.phase = 'Prompt';
+    return true;
+  }
+
+  limitRepeatedTarget() {
+    // A full block offers both directions even when the same side is drawn repeatedly.
+    if (this.repeatedTargets === 2 && this.actionIndex === this.previousTarget) {
+      this.actionIndex = 1 - this.actionIndex;
+      if (this.followOutside) this.outsideDirection = this.actionIndex;
+      else this.number = this.actionIndex + 1;
+    }
+    this.repeatedTargets = this.actionIndex === this.previousTarget ? this.repeatedTargets + 1 : 1;
+    this.previousTarget = this.actionIndex;
   }
 
   advanceStopOnly(now, remaining) {
@@ -164,9 +258,32 @@ export class ReactionDrill {
   }
 
   get demoActionIndex() { return this.phase === "Feedback" ? this.actionIndex : -1; }
+  get cuedTargetIndex() {
+    return hasTargetChoice(this.plan) && (this.phase === "Ready" || this.phase === "Prompt")
+      ? Number(this.followOutside) : -1;
+  }
   get cue() { return this.getCue(); }
 
+  getTargetColumns(mirror = false) {
+    if (this.phase !== "Prompt") return [1, 1];
+    const column = direction => (mirror && !this.plan.verticalTarget ? 1 - direction : direction) * 2;
+    return [column(this.number - 1), column(this.outsideDirection)];
+  }
+
   getCue(mirror = false) {
+    if (this.phase === "Ready" && hasTargetChoice(this.plan)) {
+      const track = this.plan.verticalTarget
+        ? (this.followOutside ? "right" : "left")
+        : (this.followOutside ? "lower" : "upper");
+      return "Follow the " + track + " track";
+    }
+    if (this.phase === "Prompt" && isContinuousTargetChoice(this.plan)) {
+      return this.plan.loopLeadCue.replace("{side}", (this.actionIndex === 1) !== mirror ? "right" : "left");
+    }
+    if (this.phase === "Prompt" && isTargetChoice(this.plan)) {
+      if (this.plan.verticalTarget) return this.plan.actions[this.actionIndex].label;
+      return (this.actionIndex === 1) !== mirror ? "Move right" : "Move left";
+    }
     if (this.phase === 'Prompt' && isDirectionalReaction(this.plan)) {
       const arrow = direction => (direction === 1) !== mirror ? '→' : '←';
       const outside = arrow(this.outsideDirection);

@@ -600,4 +600,13 @@
     1749 = @{ Name = 'Standing Lateral Leg Lift · Arrow Cues'; Region = 'HIPS'; Practice = 'Reaction training'; MotionProfile = 'DirectionalReaction1749' }
     1750 = @{ Name = 'Single-Leg Hinge · Arrow Cues'; Region = 'HIPS'; Practice = 'Reaction training'; MotionProfile = 'DirectionalReaction1750' }
     1751 = @{ Name = 'B-Stance Squat · Arrow Cues'; Region = 'LEGS'; Practice = 'Reaction training'; MotionProfile = 'DirectionalReaction1751' }
+
+    # Reviewed standalone exercises, December 2026.
+    1752 = @{ Name = 'Pilates Roll-Over'; Region = 'CORE'; Practice = 'Bodyweight strength'; MotionProfile = 'PilatesRollOver' }
+    1753 = @{ Name = 'Seated Double-Leg Circles'; Region = 'HIPS'; Practice = 'Bodyweight strength'; MotionProfile = 'SeatedDoubleLegCircles' }
+    1754 = @{ Name = 'Kneeling Leg Sweeps'; Region = 'HIPS'; Practice = 'Reaction training'; MotionProfile = 'KneelingLegSweeps' }
+    1755 = @{ Name = 'Skater Squats'; Region = 'LEGS'; Practice = 'Reaction training'; MotionProfile = 'SkaterSquats' }
+    1756 = @{ Name = 'Standing Trunk Circles'; Region = 'CORE'; Practice = 'Reaction training'; MotionProfile = 'StandingTrunkCircles' }
+    1757 = @{ Name = 'Standing Trunk Bends'; Region = 'BACK'; Practice = 'Reaction training'; MotionProfile = 'StandingTrunkBends' }
+    1758 = @{ Name = 'Lateral Squat Wave'; Region = 'LEGS'; Practice = 'Reaction training'; MotionProfile = 'LateralSquatWave' }
 }

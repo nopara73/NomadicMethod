@@ -1,6 +1,7 @@
 @{
     # Covered torso or upper back is part of the demonstrated wall contact.
     ClothingRequired = @(
+        1752,
         1726, 1728, 1729,
         1522, 1523,
         1436,
@@ -27,6 +28,8 @@
     # demonstrated exercise. Keep this exhaustive so new catalog records fail
     # generation until they receive a real review.
     Agnostic = @(
+        1758,
+        1753, 1754, 1755, 1756, 1757,
         1741, 1742, 1743, 1744,
         1745, 1746, 1747, 1748, 1749, 1750, 1751,
         1734, 1735, 1736, 1737, 1738, 1739, 1740,

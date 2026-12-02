@@ -1174,6 +1174,39 @@ button.modifier-tile:not(:disabled):active {
 .reaction-drill.directional .reaction-drill-prompt.number { font-size: clamp(33px, 10vw, 60px); white-space: nowrap; }
 .reaction-drill-prompt.stop { font-size: clamp(56px, 14vw, 96px); color: #202326; }
 .reaction-drill-prompt[hidden] { display: none; }
+.reaction-target {
+  width: min(64%, 15rem);
+  display: grid;
+  grid-template: repeat(2, 2.5rem) / repeat(3, 1fr);
+  place-items: center;
+}
+.reaction-drill.continuous .reaction-target {
+  align-self: center;
+  grid-template-rows: repeat(2, 1.75rem);
+}
+.reaction-drill.continuous .reaction-drill-stage video { will-change: transform; }
+.reaction-target.vertical { transform: rotate(-90deg); }
+.reaction-target[hidden] { display: none; }
+.reaction-drill.continuous .reaction-target[hidden] { display: grid; visibility: hidden; }
+.reaction-target::before, .reaction-target::after {
+  content: "";
+  grid-column: 1 / -1;
+  width: calc(66.667% + 1.15rem);
+  height: 1px;
+  background: #bcc0b9;
+}
+.reaction-target::before { grid-row: 1; }
+.reaction-target::after { grid-row: 2; }
+.reaction-target-dot {
+  z-index: 1;
+  width: 1.15rem;
+  aspect-ratio: 1;
+  border: 2px solid #858984;
+  border-radius: 50%;
+  background: var(--media);
+}
+.reaction-target-dot.selected { background: #777e75; border-color: #777e75; }
+.reaction-target-dot.move { background: #257a49; border-color: #257a49; }
 .reaction-drill-cards { display: flex; gap: 5px; padding: 6px; justify-content: center; }
 .reaction-drill-card { position: relative; flex: 1; min-width: 0; max-width: 110px; padding: 0; overflow: hidden; border: 1px solid rgb(20 20 20 / 16%); border-radius: 9px; background: #fff; }
 .reaction-drill-card:disabled { opacity: 1; cursor: default; }

@@ -5,7 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { resolveReactionDrills } from '../reaction-drills.js';
-import { LEGACY_REACTION_CHOICE_IDS } from '../workout.js';
+import { parseFitnessRatings, serializeFitnessRatings } from '../fitness-profile.js';
+import { getWorkoutCatalog } from '../workout.js';
 import { assertMinimumCoverage, buildAudit, coveragePolicy, dimensions, renderCoverageReport, renderScores } from '../../tools/generate-exercise-fitness-ceiling-scores.mjs';
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const catalogSource = read('../../NomadicMethod/Assets/exercises.json').replaceAll('\r\n', '\n');
@@ -37,20 +38,46 @@ test('palms and other actual adjustable-resistance actions support several stren
   assert.deepEqual(rows.find(r => r.id === 518).cardiorespiratoryEndurance, [1]);
   assert.equal(rows.find(r => r.id === 518).trainingCharacteristics.cardiorespiratoryEndurance, false);
 });
-test('coverage counts supported sets, deduplicates within each cell and passes every minimum', () => {
+test('coverage counts selectable reviewed levels and deduplicates within each cell', () => {
   const { rows, summary } = audit();
   assert.equal(coveragePolicy.matching, 'explicit-trained-levels');
   assert.equal(coveragePolicy.minimumDistinctSessionMovements, 5);
-  assert.doesNotThrow(() => assertMinimumCoverage(summary));
+  const selectableIds = new Set(getWorkoutCatalog(catalog, context.catalogRevision).map(exercise => exercise.id));
   for (const d of dimensions) for (const level of [1,2,3,4,5]) {
-    const expected = [...new Set(rows.filter(r => !LEGACY_REACTION_CHOICE_IDS.includes(r.id) &&
-      r.trainingCharacteristics[d] && r[d].includes(level)).map(r => r.sessionMovementId))].sort((a,b)=>a-b);
+    const continuous = [248, 341, 507, 647, 831, 954, 960];
+    const expected = [...new Set(rows.filter(r => selectableIds.has(r.id) &&
+      ((r.trainingCharacteristics[d] && r[d].includes(level)) ||
+        (d === 'reactionTime' && [3,4,5].includes(level) && continuous.includes(r.id))))
+      .map(r => r.sessionMovementId))].sort((a,b)=>a-b);
     assert.deepEqual(summary.coverage[d][level].sessionMovementIds, expected);
   }
+  assert.equal(renderCoverageReport(summary), read('../../docs/catalog-audit/acsm-fitness-ceiling-gaps.md').replaceAll('\r\n','\n'));
+});
+test('continuous cues augment selection while preserving historical training evidence', () => {
+  const source = JSON.parse(read('../../NomadicMethod/Assets/fitness_ratings.json'));
+  const base = parseFitnessRatings(source);
+  const carried = parseFitnessRatings(serializeFitnessRatings(base));
+  const reaction = dimensions.indexOf('reactionTime');
+  for (const id of [248, 341, 507, 647, 831, 954, 960]) {
+    assert.deepEqual(base.get(id)[reaction], [1]);
+    assert.equal(base.trainingCharacteristics.get(id)[reaction], false);
+    assert.deepEqual(carried.withContinuousChoices.get(id)[reaction], [3,4,5]);
+    assert.equal(carried.withContinuousChoices.trainingCharacteristics.get(id)[reaction], true);
+  }
+  const unimplemented = { ...context, reactionProtocols: new Map(protocols) };
+  unimplemented.reactionProtocols.delete(831);
+  assert.throws(() => buildAudit(catalog, assessment, unimplemented), /831 needs the reviewed continuous reaction protocol/);
+});
+
+test('current workout coverage satisfies every required minimum', () => {
+  assert.doesNotThrow(() => assertMinimumCoverage(audit().summary));
+});
+test('the revision-111 workout pool retains its archived directional reaction coverage', () => {
+  const catalogRevision = 111;
+  const { summary } = buildAudit(catalog, { ...assessment, catalogRevision }, { ...context, catalogRevision });
   for (const level of [3, 4, 5]) {
     assert.deepEqual(summary.coverage.reactionTime[level].sessionMovementIds, [21, 144, 196, 266, 295, 612, 804]);
   }
-  assert.equal(renderCoverageReport(summary), read('../../docs/catalog-audit/acsm-fitness-ceiling-gaps.md').replaceAll('\r\n','\n'));
 });
 test('new IDs and changed catalog snapshots require deliberate reassessment', () => {
   assert.throws(() => buildAudit([...catalog,{...catalog[0],id:999999}], assessment, context), /Missing explicit assessments/);
@@ -62,7 +89,7 @@ test('profile contributor diagnostics distinguish precise evidence from trainabl
   const coverage = diagnostic.coverage;
   assert.deepEqual(coverage.reactionTime[1].sessionMovementIds, [266]);
   assert.equal(coverage.reactionTime[3].count, 0);
-  assert.deepEqual(coverage.muscularStrength[3].exerciseIds, [1702,1710]);
+  assert.deepEqual(coverage.muscularStrength[3].exerciseIds, [1702,1710,1752]);
   assert.deepEqual(coverage.muscularStrength[4].exerciseIds, [1701,1705,1717,1718,1719]);
   assert.deepEqual(coverage.muscularStrength[5].exerciseIds, [1704,1712]);
   assert.deepEqual(coverage.balance[3].exerciseIds, [1702,1703,1709,1710]);
@@ -117,7 +144,10 @@ function fixture() {
       basis:'Synthetic boundary fixture only, not an exercise assessment.',
       trainingConditions:'Synthetic boundary fixture only, not a physiological training claim.'};
   }
-  return {exercises,document:{...structuredClone(assessment),profiles},context:{...context,reactionProtocols}};
+  const document = structuredClone(assessment);
+  delete document.continuousReactionReview;
+  document.profiles = profiles;
+  return {exercises,document,context:{...context,reactionProtocols}};
 }
 test('five distinct identities pass; five alias records with only four identities fail',()=>{
   const f=fixture();assert.doesNotThrow(()=>assertMinimumCoverage(buildAudit(f.exercises,f.document,f.context).summary));

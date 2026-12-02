@@ -35,11 +35,12 @@ function assertComplete(session, minutes) {
   const groups = session.getActiveGroups();
   assert.equal(groups.length, minutes);
   const zones = fitnessZones(inspectFitnessProfile(catalog, session.state, ratings));
+  const selectionRatings = ratings.withContinuousChoices;
   for (const group of groups) {
     const root = session.getSequenceRoot(session.getSelectedExercise(group));
     const members = session.getSequenceExercises(root);
-    assert.ok(isFitnessSequenceEligible(members.map(member => ratings.get(member.id)), zones,
-      members.map(member => ratings.trainingCharacteristics.get(member.id))));
+    assert.ok(isFitnessSequenceEligible(members.map(member => selectionRatings.get(member.id)), zones,
+      members.map(member => selectionRatings.trainingCharacteristics.get(member.id))));
   }
 }
 

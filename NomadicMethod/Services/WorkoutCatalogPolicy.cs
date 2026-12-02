@@ -5,6 +5,11 @@ namespace NomadicMethod.Services;
 public static class WorkoutCatalogPolicy
 {
     public const int DirectionalReactionRevision = 111;
+    public const int StandaloneExerciseAdmissionRevision = 112;
+    // The demonstrated seated circles use paired directions, including short workouts.
+    public const int SeatedDoubleLegCirclesId = 1753;
+    public static IReadOnlySet<int> Revision112ExerciseIds { get; } =
+        Enumerable.Range(1752, 7).ToHashSet();
     public static IReadOnlySet<int> DirectionalReactionExerciseIds { get; } =
         Enumerable.Range(1745, 7).ToHashSet();
     public static IReadOnlySet<int> LegacyReactionChoiceExerciseIds { get; } = new HashSet<int>
@@ -12,6 +17,9 @@ public static class WorkoutCatalogPolicy
         1602, 1603, 1604, 1612, 1613, 1614, 1622, 1623, 1624, 1632, 1633, 1634,
         1642, 1643, 1644, 1741, 1742, 1743, 1744,
     };
+
+    public static IReadOnlySet<int> ArchivedReactionExerciseIds { get; } =
+        LegacyReactionChoiceExerciseIds.Concat(DirectionalReactionExerciseIds).ToHashSet();
 
     public static IReadOnlySet<int> ContextResponseExerciseIds { get; } =
         Enumerable.Range(1741, 4).ToHashSet();
@@ -82,10 +90,16 @@ public static class WorkoutCatalogPolicy
         IReadOnlySet<int>? singleDirectionExerciseIds = null)
     {
         catalog = WorkoutProtocolHistory.ForWorkout(catalog, activeCatalogRevision);
-        if (activeCatalogRevision is > 0 and < DirectionalReactionRevision)
-            catalog = catalog.Where(exercise => !DirectionalReactionExerciseIds.Contains(exercise.Id)).ToArray();
-        else
-            catalog = catalog.Where(exercise => !LegacyReactionChoiceExerciseIds.Contains(exercise.Id)).ToArray();
+        // Only a workout saved in revision 111 can still select an arrow-cue variant.
+        IReadOnlySet<int> excludedResponseIds = activeCatalogRevision switch
+        {
+            > 0 and < DirectionalReactionRevision => DirectionalReactionExerciseIds,
+            DirectionalReactionRevision => LegacyReactionChoiceExerciseIds,
+            _ => ArchivedReactionExerciseIds,
+        };
+        catalog = catalog.Where(exercise => !excludedResponseIds.Contains(exercise.Id)).ToArray();
+        if (activeCatalogRevision is > 0 and < StandaloneExerciseAdmissionRevision)
+            catalog = catalog.Where(exercise => !Revision112ExerciseIds.Contains(exercise.Id)).ToArray();
         if (activeCatalogRevision is > 0 and < 107)
             catalog = catalog.Where(exercise => !ContextResponseExerciseIds.Contains(exercise.Id)).ToArray();
         if (activeCatalogRevision is > 0 and < 99)

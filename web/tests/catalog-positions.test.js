@@ -10,6 +10,16 @@ import { WorkoutSession, createDefaultState, WORKOUT_MODIFIERS as M, getWorkoutC
 const catalog = JSON.parse(readFileSync(new URL("../../NomadicMethod/Assets/exercises.json", import.meta.url), "utf8"));
 const cases = JSON.parse(readFileSync(new URL("./fixtures/catalog-position-cases.json", import.meta.url), "utf8"));
 
+test("seated double-leg circles keep both filmed directions in short workouts", () => {
+  const circles = getWorkoutCatalog(catalog, 112).find(row => row.id === 1753);
+  assert.equal(circles.name, "Seated Double-Leg Circles");
+  assert.equal(canUseSingleDirection(circles), false);
+  assert.deepEqual(circles.sequenceBlocks.map(block => block.directionCue), ["Counterclockwise", "Clockwise"]);
+  assert.deepEqual(circles.sequenceBlocks.map(block => block.mediaSegment), ["FirstDirection", "SecondDirection"]);
+  assert.ok(circles.sequenceBlocks.every(block => !block.mirrorMedia));
+  for (const minutes of [3, 5, 7, 10, 15]) assert.equal(getSequenceBlockCount(circles, minutes), 2);
+});
+
 test("the pose review changes only execution geometry and retains the historical review chain", () => {
   const review = JSON.parse(readFileSync(new URL("../../docs/catalog-audit/fixed-position-review-2026-10-29.json", import.meta.url), "utf8"));
   const previousCatalog = getWorkoutCatalog(catalog, 99);
@@ -29,7 +39,7 @@ test("the pose review changes only execution geometry and retains the historical
 });
 
 test("all catalog poses and runtime media have current independent reviews", async () => {
-  assert.deepEqual(await checkFixedPositionReviews(), { exercises: 941, oppositeBlocks: 408, reactionClips: 43 });
+  assert.deepEqual(await checkFixedPositionReviews(), { exercises: 948, oppositeBlocks: 408, reactionClips: 50 });
 });
 
 test("the pose gate rejects alternating motion with a missing opposite linked/direction position", () => {

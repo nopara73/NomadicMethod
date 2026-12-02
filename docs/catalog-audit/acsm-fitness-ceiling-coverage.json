@@ -4,16 +4,16 @@
   "status": "provisional",
   "assessedOn": "2026-10-31",
   "blockSeconds": 45,
-  "catalogRevision": 111,
-  "catalogSha256": "ce06bff4523a47dbe05bf454893d64366dbf65762dd4f646cff15ffccd0a7013",
-  "exerciseCount": 941,
+  "catalogRevision": 112,
+  "catalogSha256": "7f5d83ffc74b33aa90ce5821d1d22bfb8f7d4d71f64707384bd0ff57b5e355a5",
+  "exerciseCount": 948,
   "ratingScale": {
     "minimum": 1,
     "maximum": 5,
     "minimumMeaning": "The lowest assessed demand on a characteristic, including minimal demand. Every characteristic has an explicit 1–5 level set. Training claims are reviewed separately and do not grant fitness eligibility exemptions."
   },
   "emptyRatingCells": 0,
-  "profileCount": 216,
+  "profileCount": 223,
   "coveragePolicy": {
     "schemaVersion": 2,
     "minimumDistinctSessionMovements": 5,
@@ -26,6 +26,24 @@
     ],
     "matching": "explicit-trained-levels",
     "identity": "sessionMovementId"
+  },
+  "continuousReactionReview": {
+    "exerciseIds": [
+      248,
+      341,
+      507,
+      647,
+      831,
+      954,
+      960
+    ],
+    "levels": [
+      3,
+      4,
+      5
+    ],
+    "basis": "An unpredictable cue chooses the leading side of the next complete left-right pair. Aligned dots support a straightforward direction choice, competing dots require ignoring the other track, and the solid track can change before the cue.",
+    "trainingConditions": "The reviewed demonstration runs at normal speed throughout the work interval. A cue chooses only the next complete pair, and the workout gives no response-latency or accuracy measurement. The added levels apply to selection for workouts that can show these cues."
   },
   "coverage": {
     "cardiorespiratoryEndurance": {
@@ -679,8 +697,8 @@
     },
     "muscularStrength": {
       "1": {
-        "count": 333,
-        "exerciseCount": 382,
+        "count": 332,
+        "exerciseCount": 384,
         "exerciseIds": [
           15,
           16,
@@ -1063,7 +1081,9 @@
           1535,
           1706,
           1723,
-          1733
+          1733,
+          1754,
+          1758
         ],
         "sessionMovementIds": [
           15,
@@ -1120,7 +1140,6 @@
           175,
           176,
           177,
-          179,
           187,
           188,
           191,
@@ -1159,7 +1178,6 @@
           314,
           315,
           341,
-          367,
           389,
           392,
           393,
@@ -1187,7 +1205,6 @@
           528,
           529,
           530,
-          537,
           544,
           549,
           550,
@@ -1398,12 +1415,14 @@
           1535,
           1706,
           1723,
-          1733
+          1733,
+          1754,
+          1758
         ]
       },
       "2": {
         "count": 223,
-        "exerciseCount": 248,
+        "exerciseCount": 250,
         "exerciseIds": [
           19,
           21,
@@ -1652,7 +1671,9 @@
           1708,
           1709,
           1715,
-          1716
+          1716,
+          1753,
+          1754
         ],
         "sessionMovementIds": [
           21,
@@ -1717,7 +1738,6 @@
           314,
           315,
           341,
-          367,
           392,
           393,
           410,
@@ -1746,7 +1766,6 @@
           509,
           519,
           529,
-          537,
           540,
           544,
           560,
@@ -1877,12 +1896,14 @@
           1708,
           1709,
           1715,
-          1716
+          1716,
+          1753,
+          1754
         ]
       },
       "3": {
-        "count": 54,
-        "exerciseCount": 57,
+        "count": 56,
+        "exerciseCount": 59,
         "exerciseIds": [
           115,
           149,
@@ -1940,7 +1961,9 @@
           1702,
           1710,
           1711,
-          1714
+          1714,
+          1752,
+          1755
         ],
         "sessionMovementIds": [
           115,
@@ -1996,7 +2019,9 @@
           1702,
           1710,
           1711,
-          1714
+          1714,
+          1752,
+          1755
         ]
       },
       "4": {
@@ -2094,8 +2119,8 @@
     },
     "muscularEndurance": {
       "1": {
-        "count": 305,
-        "exerciseCount": 351,
+        "count": 306,
+        "exerciseCount": 355,
         "exerciseIds": [
           15,
           16,
@@ -2447,7 +2472,11 @@
           1425,
           1430,
           1723,
-          1733
+          1733,
+          1754,
+          1756,
+          1757,
+          1758
         ],
         "sessionMovementIds": [
           15,
@@ -2509,7 +2538,6 @@
           176,
           177,
           178,
-          179,
           187,
           188,
           192,
@@ -2544,7 +2572,6 @@
           314,
           315,
           341,
-          367,
           389,
           392,
           393,
@@ -2579,7 +2606,6 @@
           529,
           530,
           535,
-          537,
           544,
           549,
           550,
@@ -2754,12 +2780,16 @@
           1425,
           1430,
           1723,
-          1733
+          1733,
+          1754,
+          1756,
+          1757,
+          1758
         ]
       },
       "2": {
-        "count": 466,
-        "exerciseCount": 532,
+        "count": 469,
+        "exerciseCount": 538,
         "exerciseIds": [
           15,
           16,
@@ -3292,7 +3322,13 @@
           1535,
           1702,
           1703,
-          1733
+          1733,
+          1752,
+          1753,
+          1754,
+          1756,
+          1757,
+          1758
         ],
         "sessionMovementIds": [
           15,
@@ -3358,7 +3394,6 @@
           175,
           176,
           177,
-          179,
           180,
           181,
           182,
@@ -3435,7 +3470,6 @@
           327,
           340,
           341,
-          367,
           389,
           390,
           391,
@@ -3501,7 +3535,6 @@
           529,
           530,
           536,
-          537,
           543,
           544,
           545,
@@ -3760,12 +3793,18 @@
           1535,
           1702,
           1703,
-          1733
+          1733,
+          1752,
+          1753,
+          1754,
+          1756,
+          1757,
+          1758
         ]
       },
       "3": {
-        "count": 235,
-        "exerciseCount": 263,
+        "count": 236,
+        "exerciseCount": 266,
         "exerciseIds": [
           19,
           21,
@@ -4029,7 +4068,10 @@
           1702,
           1703,
           1704,
-          1705
+          1705,
+          1752,
+          1753,
+          1755
         ],
         "sessionMovementIds": [
           21,
@@ -4093,7 +4135,6 @@
           314,
           315,
           341,
-          367,
           392,
           393,
           410,
@@ -4122,7 +4163,6 @@
           509,
           519,
           529,
-          537,
           540,
           544,
           560,
@@ -4266,7 +4306,10 @@
           1702,
           1703,
           1704,
-          1705
+          1705,
+          1752,
+          1753,
+          1755
         ]
       },
       "4": {
@@ -4358,7 +4401,7 @@
     },
     "flexibility": {
       "1": {
-        "count": 120,
+        "count": 119,
         "exerciseCount": 137,
         "exerciseIds": [
           17,
@@ -4556,7 +4599,6 @@
           825,
           916,
           917,
-          954,
           1006,
           1007,
           1008,
@@ -4623,7 +4665,7 @@
         ]
       },
       "2": {
-        "count": 158,
+        "count": 156,
         "exerciseCount": 176,
         "exerciseIds": [
           17,
@@ -4839,7 +4881,6 @@
           271,
           293,
           338,
-          367,
           377,
           393,
           407,
@@ -4855,7 +4896,6 @@
           529,
           535,
           536,
-          537,
           540,
           547,
           563,
@@ -5581,7 +5621,7 @@
         ]
       },
       "2": {
-        "count": 75,
+        "count": 73,
         "exerciseCount": 82,
         "exerciseIds": [
           21,
@@ -5692,7 +5732,6 @@
           272,
           292,
           296,
-          367,
           393,
           413,
           414,
@@ -5718,7 +5757,6 @@
           529,
           535,
           536,
-          537,
           540,
           561,
           569,
@@ -5746,8 +5784,8 @@
         ]
       },
       "3": {
-        "count": 27,
-        "exerciseCount": 33,
+        "count": 26,
+        "exerciseCount": 34,
         "exerciseIds": [
           21,
           115,
@@ -5781,7 +5819,8 @@
           1709,
           1710,
           1718,
-          1719
+          1719,
+          1755
         ],
         "sessionMovementIds": [
           21,
@@ -5789,7 +5828,6 @@
           177,
           260,
           292,
-          367,
           393,
           414,
           415,
@@ -5799,7 +5837,6 @@
           488,
           513,
           529,
-          537,
           540,
           825,
           1022,
@@ -5810,11 +5847,12 @@
           1709,
           1710,
           1718,
-          1719
+          1719,
+          1755
         ]
       },
       "4": {
-        "count": 27,
+        "count": 25,
         "exerciseCount": 33,
         "exerciseIds": [
           21,
@@ -5857,14 +5895,12 @@
           177,
           260,
           292,
-          367,
           393,
           414,
           415,
           416,
           513,
           529,
-          537,
           540,
           825,
           1022,
@@ -5902,7 +5938,7 @@
     },
     "coordination": {
       "1": {
-        "count": 243,
+        "count": 242,
         "exerciseCount": 254,
         "exerciseIds": [
           17,
@@ -6326,7 +6362,6 @@
           917,
           939,
           943,
-          954,
           960,
           962,
           971,
@@ -6407,7 +6442,7 @@
         ]
       },
       "2": {
-        "count": 233,
+        "count": 231,
         "exerciseCount": 252,
         "exerciseIds": [
           21,
@@ -6720,7 +6755,6 @@
           292,
           294,
           327,
-          367,
           393,
           408,
           413,
@@ -6776,7 +6810,6 @@
           529,
           535,
           536,
-          537,
           540,
           543,
           545,
@@ -7425,8 +7458,8 @@
     },
     "reactionTime": {
       "1": {
-        "count": 36,
-        "exerciseCount": 38,
+        "count": 35,
+        "exerciseCount": 36,
         "exerciseIds": [
           31,
           37,
@@ -7459,24 +7492,19 @@
           1300,
           1301,
           1621,
-          1745,
-          1746,
-          1747,
-          1748,
-          1749,
-          1750,
-          1751
+          1754,
+          1755,
+          1756,
+          1757,
+          1758
         ],
         "sessionMovementIds": [
-          21,
           31,
           37,
           60,
           92,
-          144,
           167,
           168,
-          196,
           204,
           205,
           242,
@@ -7488,7 +7516,6 @@
           282,
           286,
           294,
-          295,
           305,
           311,
           395,
@@ -7499,11 +7526,14 @@
           548,
           588,
           591,
-          612,
-          804,
           1024,
           1043,
-          1301
+          1301,
+          1754,
+          1755,
+          1756,
+          1757,
+          1758
         ]
       },
       "2": {
@@ -7584,69 +7614,99 @@
         ]
       },
       "3": {
-        "count": 7,
-        "exerciseCount": 7,
+        "count": 12,
+        "exerciseCount": 12,
         "exerciseIds": [
-          1745,
-          1746,
-          1747,
-          1748,
-          1749,
-          1750,
-          1751
+          248,
+          341,
+          507,
+          647,
+          831,
+          954,
+          960,
+          1754,
+          1755,
+          1756,
+          1757,
+          1758
         ],
         "sessionMovementIds": [
-          21,
-          144,
-          196,
-          266,
-          295,
-          612,
-          804
+          248,
+          262,
+          341,
+          647,
+          804,
+          831,
+          960,
+          1754,
+          1755,
+          1756,
+          1757,
+          1758
         ]
       },
       "4": {
-        "count": 7,
-        "exerciseCount": 7,
+        "count": 12,
+        "exerciseCount": 12,
         "exerciseIds": [
-          1745,
-          1746,
-          1747,
-          1748,
-          1749,
-          1750,
-          1751
+          248,
+          341,
+          507,
+          647,
+          831,
+          954,
+          960,
+          1754,
+          1755,
+          1756,
+          1757,
+          1758
         ],
         "sessionMovementIds": [
-          21,
-          144,
-          196,
-          266,
-          295,
-          612,
-          804
+          248,
+          262,
+          341,
+          647,
+          804,
+          831,
+          960,
+          1754,
+          1755,
+          1756,
+          1757,
+          1758
         ]
       },
       "5": {
-        "count": 7,
-        "exerciseCount": 7,
+        "count": 12,
+        "exerciseCount": 12,
         "exerciseIds": [
-          1745,
-          1746,
-          1747,
-          1748,
-          1749,
-          1750,
-          1751
+          248,
+          341,
+          507,
+          647,
+          831,
+          954,
+          960,
+          1754,
+          1755,
+          1756,
+          1757,
+          1758
         ],
         "sessionMovementIds": [
-          21,
-          144,
-          196,
-          266,
-          295,
-          612,
-          804
+          248,
+          262,
+          341,
+          647,
+          804,
+          831,
+          960,
+          1754,
+          1755,
+          1756,
+          1757,
+          1758
         ]
       }
     },
@@ -8158,7 +8218,7 @@
     }
   },
   "profileContributorCoverage": {
-    "recordsWithoutContribution": 645,
+    "recordsWithoutContribution": 651,
     "coverage": {
       "cardiorespiratoryEndurance": {
         "1": {
@@ -8231,14 +8291,16 @@
           ]
         },
         "3": {
-          "count": 2,
+          "count": 3,
           "exerciseIds": [
             1702,
-            1710
+            1710,
+            1752
           ],
           "sessionMovementIds": [
             1702,
-            1710
+            1710,
+            1752
           ]
         },
         "4": {
@@ -8567,7 +8629,7 @@
       },
       "flexibility": {
         "1": {
-          "count": 74,
+          "count": 73,
           "exerciseIds": [
             59,
             98,
@@ -8689,7 +8751,6 @@
             751,
             804,
             916,
-            954,
             1008,
             1009,
             1010,
@@ -8942,7 +9003,7 @@
       },
       "coordination": {
         "1": {
-          "count": 36,
+          "count": 35,
           "exerciseIds": [
             59,
             94,
@@ -9006,7 +9067,6 @@
             576,
             588,
             804,
-            954,
             993,
             1003,
             1008,

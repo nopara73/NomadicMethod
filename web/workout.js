@@ -509,12 +509,18 @@ export const MINIMUM_LEGACY_HARD_PRIMARY_MUSCLES = 3;
 // Revision 105 restores conventional names without resetting exercise identity.
 // Revision 106 adds reviewed choices and checks five after physical and training-zone filters.
 // Revision 107 adds four immutable context-response tasks over existing physical families.
-export const CURRENT_CATALOG_REVISION = 111;
+export const CURRENT_CATALOG_REVISION = 112;
 export const DIRECTIONAL_REACTION_REVISION = 111;
+export const STANDALONE_EXERCISE_ADMISSION_REVISION = 112;
+const SEATED_DOUBLE_LEG_CIRCLES_ID = 1753;
+export const REVISION_112_EXERCISE_IDS = Object.freeze([1752, SEATED_DOUBLE_LEG_CIRCLES_ID, 1754, 1755, 1756, 1757, 1758]);
 export const DIRECTIONAL_REACTION_EXERCISE_IDS = Object.freeze([1745, 1746, 1747, 1748, 1749, 1750, 1751]);
 export const LEGACY_REACTION_CHOICE_IDS = Object.freeze([
   1602, 1603, 1604, 1612, 1613, 1614, 1622, 1623, 1624, 1632, 1633, 1634,
   1642, 1643, 1644, 1741, 1742, 1743, 1744,
+]);
+const ARCHIVED_REACTION_EXERCISE_IDS = new Set([
+  ...LEGACY_REACTION_CHOICE_IDS, ...DIRECTIONAL_REACTION_EXERCISE_IDS,
 ]);
 export const CONTEXT_RESPONSE_EXERCISE_IDS = Object.freeze([1741, 1742, 1743, 1744]);
 export const REACTION_CUE_CATALOG_REVISION = 87;
@@ -4821,7 +4827,8 @@ const SHY_CORRECTION_IDS = new Set([
 ]);
 
 export function canUseSingleDirection(exercise) {
-  return typeof exercise.directionSequence === "string" && exercise.directionSequence !== "None" &&
+  return exercise.id !== SEATED_DOUBLE_LEG_CIRCLES_ID &&
+    typeof exercise.directionSequence === "string" && exercise.directionSequence !== "None" &&
     !["ScreenLeftThenRight", "ScreenRightThenLeft", "ScreenLeftLeadThenRightLead",
       "ScreenRightLeadThenLeftLead", "ShownHandPositionThenOpposite",
       "ShownHandAndFootPositionThenOpposite", "ShownFootPositionThenOpposite"].includes(exercise.sideSequence) &&
@@ -4843,9 +4850,14 @@ export const PRECISE_SKILL_EXERCISE_IDS = Object.freeze([1605, 1615, 1625, 1635,
 export const PROFILE_CONTRIBUTOR_EXERCISE_IDS = Object.freeze([1621, 1701, 1702, 1703, 1704, 1705]);
 export const FITNESS_COVERAGE_EXERCISE_IDS = Object.freeze([1506, 1507, 1508, 1509, 1516, 1521, 1522, 1523, 1524, 1525, 1531, 1532, 1533, 1534, 1535, 1540, 1602, 1603, 1604, 1612, 1613, 1614, 1622, 1623, 1624, 1632, 1633, 1634, 1642, 1643, 1644]);
 export function getWorkoutCatalog(catalog, activeRevision, singleDirectionExerciseIds = []) {
-  catalog = activeRevision > 0 && activeRevision < DIRECTIONAL_REACTION_REVISION
-    ? catalog.filter(exercise => !DIRECTIONAL_REACTION_EXERCISE_IDS.includes(exercise.id))
-    : catalog.filter(exercise => !LEGACY_REACTION_CHOICE_IDS.includes(exercise.id));
+  const excludedResponseIds = activeRevision > 0 && activeRevision < DIRECTIONAL_REACTION_REVISION
+    ? new Set(DIRECTIONAL_REACTION_EXERCISE_IDS)
+    : activeRevision === DIRECTIONAL_REACTION_REVISION
+      ? new Set(LEGACY_REACTION_CHOICE_IDS)
+      : ARCHIVED_REACTION_EXERCISE_IDS;
+  catalog = catalog.filter(exercise => !excludedResponseIds.has(exercise.id));
+  if (activeRevision > 0 && activeRevision < STANDALONE_EXERCISE_ADMISSION_REVISION)
+    catalog = catalog.filter(exercise => !REVISION_112_EXERCISE_IDS.includes(exercise.id));
   if (activeRevision > 0 && activeRevision < 107)
     catalog = catalog.filter(exercise => !CONTEXT_RESPONSE_EXERCISE_IDS.includes(exercise.id));
   const snapshots = [frozenWorkoutProtocols, ...(frozenWorkoutProtocols.laterSnapshots ?? [])]
@@ -6031,7 +6043,7 @@ export class WorkoutSession {
           (!preserveCompletedCurrentSelection &&
             currentSelectionGroupAvailable &&
             (!replannedNextRound ||
-              getSelectionKey(replannedNextRound) !== getSelectionKey(currentRound))) ||
+              getSelectionKey(replannedNextRound) !== (replannedCurrentPlacement?.anchor.id ?? getSelectionKey(currentRound)))) ||
           (!currentSelectionChanged &&
             replannedNextRound?.id !== currentRound.id) ||
           (!currentSelectionChanged && pendingMovementGroupBefore &&
@@ -7961,10 +7973,14 @@ export class WorkoutSession {
 
   getFitnessEligibility() {
     const zones = this.getFitnessSelectionZones();
+    const revision = this.state.activeCatalogRevision || CURRENT_CATALOG_REVISION;
+    const ratings = revision >= STANDALONE_EXERCISE_ADMISSION_REVISION
+      ? this.fitnessRatings.withContinuousChoices ?? this.fitnessRatings
+      : this.fitnessRatings;
     return new Map([...this.sequenceExercisesByRootId].map(([id, members]) => [id,
-      isFitnessSequenceEligible(members.map(member => this.fitnessRatings.get(member.id)), zones,
-        this.fitnessRatings.trainingCharacteristics
-          ? members.map(member => this.fitnessRatings.trainingCharacteristics.get(member.id)) : null)]));
+      isFitnessSequenceEligible(members.map(member => ratings.get(member.id)), zones,
+        ratings.trainingCharacteristics
+          ? members.map(member => ratings.trainingCharacteristics.get(member.id)) : null)]));
   }
 
   getDifficultyDeclinedMovementIds() {
@@ -8171,7 +8187,7 @@ export class WorkoutSession {
   normalizeScores() {
     for (const exerciseId of Object.keys(this.state.scores)) {
       const id = Number(exerciseId);
-      if (!this.exercisesById.has(id) && !this.isLegacyReactionPreferenceRoot(id)) {
+      if (!this.exercisesById.has(id) && !this.isArchivedReactionPreferenceRoot(id)) {
         delete this.state.scores[exerciseId];
       }
     }
@@ -8493,7 +8509,7 @@ export class WorkoutSession {
     const group = ALL_GROUPS.get(selectionGroupId);
     const root = this.exercisesById.get(rootId);
     if (!group) return false;
-    if (!root) return this.isLegacyReactionPreferenceRoot(rootId);
+    if (!root) return this.isArchivedReactionPreferenceRoot(rootId);
     if (this.getSequenceRoot(root).id !== rootId) return false;
     return this.getSequencePlacementOptions(
       root,
@@ -8504,11 +8520,11 @@ export class WorkoutSession {
 
   isValidPreferenceRootId(rootId) {
     const root = this.exercisesById.get(rootId);
-    return root ? this.getSequenceRoot(root).id === rootId : this.isLegacyReactionPreferenceRoot(rootId);
+    return root ? this.getSequenceRoot(root).id === rootId : this.isArchivedReactionPreferenceRoot(rootId);
   }
 
-  isLegacyReactionPreferenceRoot(rootId) {
-    return LEGACY_REACTION_CHOICE_IDS.includes(rootId) &&
+  isArchivedReactionPreferenceRoot(rootId) {
+    return ARCHIVED_REACTION_EXERCISE_IDS.has(rootId) &&
       this.catalogExercises.some(exercise => exercise.id === rootId);
   }
 
@@ -10195,7 +10211,7 @@ export class WorkoutSession {
     const previousIdentities = this.state.catalogIdentities;
     const identityCatalog = new Map(this.exercisesById);
     for (const exercise of this.catalogExercises) {
-      if (LEGACY_REACTION_CHOICE_IDS.includes(exercise.id) && !identityCatalog.has(exercise.id)) {
+      if (ARCHIVED_REACTION_EXERCISE_IDS.has(exercise.id) && !identityCatalog.has(exercise.id)) {
         identityCatalog.set(exercise.id, exercise);
       }
     }

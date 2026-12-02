@@ -55,13 +55,15 @@ public sealed class WorkoutEligibilityPlanningTests
     {
         Assert.Equal(minutes, service.GetActiveGroups(state).Count);
         int[][] zones = FitnessSelectionPolicy.Zones(FitnessProfilePolicy.Inspect(catalog, state, ratings));
+        FitnessRatingCatalog selectionRatings = ratings.ForSelection(state.ActiveCatalogRevision);
         Dictionary<int, Exercise> byId = catalog.ToDictionary(exercise => exercise.Id);
         foreach (WorkoutGroup group in service.GetActiveGroups(state))
         {
             Exercise root = service.GetSelectedExercise(state, group);
             Exercise[] members = WorkoutSequencePolicy.GetMembers(root, byId);
-            Assert.True(FitnessSelectionPolicy.IsSequenceEligible(members.Select(member => ratings[member.Id]), zones,
-                members.Select(member => ratings.GetTrainingCharacteristics(member.Id))));
+            Assert.True(FitnessSelectionPolicy.IsSequenceEligible(
+                members.Select(member => selectionRatings[member.Id]), zones,
+                members.Select(member => selectionRatings.GetTrainingCharacteristics(member.Id))));
         }
     }
 

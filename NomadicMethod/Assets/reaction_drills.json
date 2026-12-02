@@ -780,6 +780,171 @@
           "previewSha256": "4f39471dadb770b0dbfa91affc98cff5c95d60c7ac3c00615d6172c22d5068d5"
         }
       ]
+    },
+    {
+      "id": "standing-trunk-bends",
+      "actions": [
+        {
+          "label": "Bend forward first",
+          "sourceId": 1757,
+          "sourceVideoSha256": "599fa595c6482422581598d606f9afe670763f03ed8c09100f1a9e42fb87b058",
+          "sourceStartSeconds": 0,
+          "startSeconds": 0,
+          "durationSeconds": 6.2,
+          "previewSeconds": 0,
+          "mirror": false,
+          "video": "reaction_videos/standing-trunk-bends-forward.mp4",
+          "preview": "reaction_previews/standing-trunk-bends-forward.png",
+          "videoSha256": "53fd05d8912e4288e1dd7a9197a8238067b4aa26629c3e23d653b9995da0bc81",
+          "previewSha256": "3120e41f50383cb02c6582aabe44ce0b2a78edba012d0c3ad791b7f3bbf94424"
+        },
+        {
+          "label": "Bend backward first",
+          "sourceId": 1757,
+          "sourceVideoSha256": "599fa595c6482422581598d606f9afe670763f03ed8c09100f1a9e42fb87b058",
+          "sourceStartSeconds": 2.95,
+          "startSeconds": 0,
+          "durationSeconds": 6.15,
+          "previewSeconds": 0,
+          "mirror": false,
+          "video": "reaction_videos/standing-trunk-bends-backward.mp4",
+          "preview": "reaction_previews/standing-trunk-bends-backward.png",
+          "videoSha256": "4d5984b3986fae9f020718bc65b3dcc76f67dec60e175205912d338c61cdff28",
+          "previewSha256": "07334f8b48ee258da03ec4d9e88c19b51798890405ceee3d13cf8f4d55d7fa78"
+        }
+      ]
+    },
+    {
+      "id": "lateral-squat-wave",
+      "actions": [
+        {
+          "label": "Step left",
+          "sourceId": 1758,
+          "sourceStartSeconds": 0,
+          "startSeconds": 0,
+          "durationSeconds": 3.3,
+          "mirror": false,
+          "video": "reaction_videos/lateral-squat-wave.mp4",
+          "preview": "reaction_previews/lateral-squat-wave.png",
+          "previewSeconds": 0,
+          "sourceVideoSha256": "5d1155ae505cd57d26a18e9d392ef5c167cd4d788cf14e4481ebb83bbcdaa291",
+          "videoSha256": "b6f588640b18d5cfd9ea58962a6030de723db54b31cb5345d1e3b3a487eba676",
+          "previewSha256": "5077d207153bbe0577d40cf2c6f364274c54a7ea1471ad8b2ddedffb5e56d4fb"
+        },
+        {
+          "label": "Step right",
+          "sourceId": 1758,
+          "sourceStartSeconds": 0,
+          "startSeconds": 0,
+          "durationSeconds": 3.3,
+          "mirror": true,
+          "video": "reaction_videos/lateral-squat-wave.mp4",
+          "preview": "reaction_previews/lateral-squat-wave.png",
+          "previewSeconds": 0,
+          "sourceVideoSha256": "5d1155ae505cd57d26a18e9d392ef5c167cd4d788cf14e4481ebb83bbcdaa291",
+          "videoSha256": "b6f588640b18d5cfd9ea58962a6030de723db54b31cb5345d1e3b3a487eba676",
+          "previewSha256": "5077d207153bbe0577d40cf2c6f364274c54a7ea1471ad8b2ddedffb5e56d4fb"
+        }
+      ]
+    },
+    {
+      "id": "standing-trunk-circles",
+      "actions": [
+        {
+          "label": "Circle to the left first",
+          "sourceId": 1756,
+          "sourceStartSeconds": 0,
+          "startSeconds": 0,
+          "durationSeconds": 4.7,
+          "mirror": false,
+          "video": "reaction_videos/standing-trunk-circles-left.mp4",
+          "preview": "reaction_previews/standing-trunk-circles-left.png",
+          "previewSeconds": 0,
+          "sourceVideoSha256": "1e8be940e9231197e1562fc74e1f94145e11e56c99fed0149627b5b5d520a654",
+          "videoSha256": "58806cbbd58ceb785363fe566e55b66817ec088e3db4471ea656dba40d01b2c5",
+          "previewSha256": "e7abc98c3effea667ce92895fa6952786b0b641efb64c009b3d3e4a29e3fc5bc"
+        },
+        {
+          "label": "Circle to the right first",
+          "sourceId": 1756,
+          "sourceStartSeconds": 7,
+          "startSeconds": 0,
+          "durationSeconds": 5.35,
+          "mirror": false,
+          "video": "reaction_videos/standing-trunk-circles-right.mp4",
+          "preview": "reaction_previews/standing-trunk-circles-right.png",
+          "previewSeconds": 0,
+          "sourceVideoSha256": "1e8be940e9231197e1562fc74e1f94145e11e56c99fed0149627b5b5d520a654",
+          "videoSha256": "5b654da073f454377b380c800d4d95584c36fdec77877137db43471c889452e4",
+          "previewSha256": "9f5da4f416ba3f967627d09042e2b69f2c2a5a25c06fa080eed21611dd3cdfda"
+        }
+      ]
+    },
+    {
+      "id": "kneeling-leg-sweeps",
+      "actions": [
+        {
+          "label": "Sweep with the left leg",
+          "sourceId": 1754,
+          "sourceStartSeconds": 0,
+          "startSeconds": 0,
+          "durationSeconds": 4.95,
+          "mirror": true,
+          "video": "reaction_videos/kneeling-leg-sweeps.mp4",
+          "preview": "reaction_previews/kneeling-leg-sweeps.png",
+          "previewSeconds": 0,
+          "sourceVideoSha256": "6a43ed817bcea61eccfc976ed04cd39bbcc8df2dc7ba6b55df0a4a25b9c77fb6",
+          "videoSha256": "ef0bef74d485c6dc85558118f2ca3aab9c4652c1ff60e103f9356055b124a61f",
+          "previewSha256": "4b8e1ce200861e65d3aabe6ab976fae1bcdee51ac5e716c850127d9e91f0653b"
+        },
+        {
+          "label": "Sweep with the right leg",
+          "sourceId": 1754,
+          "sourceStartSeconds": 0,
+          "startSeconds": 0,
+          "durationSeconds": 4.95,
+          "mirror": false,
+          "video": "reaction_videos/kneeling-leg-sweeps.mp4",
+          "preview": "reaction_previews/kneeling-leg-sweeps.png",
+          "previewSeconds": 0,
+          "sourceVideoSha256": "6a43ed817bcea61eccfc976ed04cd39bbcc8df2dc7ba6b55df0a4a25b9c77fb6",
+          "videoSha256": "ef0bef74d485c6dc85558118f2ca3aab9c4652c1ff60e103f9356055b124a61f",
+          "previewSha256": "4b8e1ce200861e65d3aabe6ab976fae1bcdee51ac5e716c850127d9e91f0653b"
+        }
+      ]
+    },
+    {
+      "id": "skater-squats",
+      "actions": [
+        {
+          "label": "Squat on the left leg",
+          "sourceId": 1755,
+          "sourceStartSeconds": 0,
+          "startSeconds": 0,
+          "durationSeconds": 2.45,
+          "mirror": false,
+          "video": "reaction_videos/skater-squats.mp4",
+          "preview": "reaction_previews/skater-squats.png",
+          "previewSeconds": 0,
+          "sourceVideoSha256": "75fa3c079ac7b193ef8881ddfa315827559953d7b5536054d9e9a584453ac120",
+          "videoSha256": "d0e832a1009156393b3e625f131fd32413c41afe1c9e19464a8fa03eed1a0222",
+          "previewSha256": "1b10703c678e396e392141037adea36acae86a9cc06c0b898a5d7a0bf071dc55"
+        },
+        {
+          "label": "Squat on the right leg",
+          "sourceId": 1755,
+          "sourceStartSeconds": 0,
+          "startSeconds": 0,
+          "durationSeconds": 2.45,
+          "mirror": true,
+          "video": "reaction_videos/skater-squats.mp4",
+          "preview": "reaction_previews/skater-squats.png",
+          "previewSeconds": 0,
+          "sourceVideoSha256": "75fa3c079ac7b193ef8881ddfa315827559953d7b5536054d9e9a584453ac120",
+          "videoSha256": "d0e832a1009156393b3e625f131fd32413c41afe1c9e19464a8fa03eed1a0222",
+          "previewSha256": "1b10703c678e396e392141037adea36acae86a9cc06c0b898a5d7a0bf071dc55"
+        }
+      ]
     }
   ],
   "plans": [
@@ -942,6 +1107,88 @@
       "exerciseId": 1751,
       "familyId": "b-stance-squat",
       "protocol": "DirectionalContext"
+    },
+    {
+      "exerciseId": 1754,
+      "familyId": "kneeling-leg-sweeps",
+      "protocol": "TargetChoice",
+      "instruction": "Sweep with the leg on the solid dot’s side"
+    },
+    {
+      "exerciseId": 1755,
+      "familyId": "skater-squats",
+      "protocol": "TargetChoice",
+      "instruction": "Squat on the leg on the solid dot’s side"
+    },
+    {
+      "exerciseId": 1756,
+      "familyId": "standing-trunk-circles",
+      "protocol": "TargetChoice",
+      "instruction": "Start the circle toward the solid dot"
+    },
+    {
+      "exerciseId": 1757,
+      "familyId": "standing-trunk-bends",
+      "protocol": "TargetChoice",
+      "verticalTarget": true,
+      "instruction": "Low dot folds forward. High dot bends back"
+    },
+    {
+      "exerciseId": 1758,
+      "familyId": "lateral-squat-wave",
+      "protocol": "TargetChoice",
+      "instruction": "Step toward the solid dot"
+    }
+  ],
+  "continuousPlans": [
+    {
+      "exerciseId": 248,
+      "firstSide": "Left",
+      "leadCue": "Push {side} first",
+      "durationSeconds": 1.8,
+      "videoSha256": "78650659b20207665a54ae3eec7d7079fa1277ac259673e04a1bc7a7343fc718"
+    },
+    {
+      "exerciseId": 341,
+      "firstSide": "Left",
+      "leadCue": "Punch {side} first",
+      "durationSeconds": 2.6,
+      "videoSha256": "3e55b00bb0f16fe7c44c6812ec323b27496904d0782748150a31c853694a086b"
+    },
+    {
+      "exerciseId": 507,
+      "firstSide": "Left",
+      "leadCue": "Lift the {side} knee first",
+      "durationSeconds": 1.65,
+      "videoSha256": "06fb0f364aecb0da7143a1c97608ce2c0d0cd6e3dfe5bc65731b63f1f3113456"
+    },
+    {
+      "exerciseId": 647,
+      "firstSide": "Right",
+      "leadCue": "Curl the {side} heel first",
+      "durationSeconds": 3.15,
+      "videoSha256": "ddad15c06115aaf0018485e09df2f76f3f0237e58d776edde6c0a9a5a231b77d"
+    },
+    {
+      "exerciseId": 831,
+      "firstSide": "Right",
+      "leadCue": "Lift the {side} knee first",
+      "durationSeconds": 3.45,
+      "videoSha256": "4b683f8199182f90a1a642a45da6a1ba09126784d4dd5c10f564041846388959"
+    },
+    {
+      "exerciseId": 954,
+      "firstSide": "Right",
+      "leadCue": "Reach {side} first",
+      "durationSeconds": 2.25,
+      "videoSha256": "a248a14f2fe4e8a01dedfb6c5eb568ee34e0c502c539ac8a67098a9798f74094"
+    },
+    {
+      "exerciseId": 960,
+      "firstSide": "Right",
+      "leadCue": "Tap the {side} heel first",
+      "durationSeconds": 2.1,
+      "videoSha256": "6cecb82a783ef946c58bbd9af61c0027d3cf7d9262b92ee2eacbff03e3d65a8f"
     }
   ]
 }

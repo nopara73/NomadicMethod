@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveReactionDrills } from "../web/reaction-drills.js";
 import { frozenWorkoutProtocols } from "../web/workout-protocol-history.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -38,11 +39,19 @@ export async function checkFixedPositionReviews(assetsRoot = assets) {
   assert.deepEqual(review.exercises.map(e => e.id).sort((a,b)=>a-b), catalog.map(e=>e.id).sort((a,b)=>a-b),
     "Every catalog entry needs an explicit whole-pose review");
   assert.equal(new Set(review.exercises.map(e => e.id)).size, catalog.length);
+  const reaction = JSON.parse(await readFile(path.join(assets, "reaction_drills.json"), "utf8"));
+  const responsePlans = resolveReactionDrills(reaction, catalog);
   const mediaChecks = [];
   for (const row of review.exercises) {
-    assert.ok(["Symmetric", "WholeLoop", "OppositeBlocks"].includes(row.coverage), `Unreviewed pose ${row.id}`);
+    assert.ok(["Symmetric", "WholeLoop", "OppositeBlocks", "OppositeResponses"].includes(row.coverage), `Unreviewed pose ${row.id}`);
     assert.ok(row.reason, `Missing review reasoning ${row.id}`);
     const exercise = catalog.find(e => e.id === row.id);
+    if (row.coverage === "OppositeResponses") {
+      const plan = responsePlans.get(row.id);
+      assert.equal(plan?.protocol, "TargetChoice", 'Missing exact response plan for ' + row.id);
+      assert.equal(plan.actions[0].video, plan.actions[1].video, 'Both responses must use the complete reviewed pose');
+      assert.notEqual(plan.actions[0].mirror, plan.actions[1].mirror, 'The response plan must cover both sides');
+    }
     const files = [exercise.video];
     if (exercise.presentation === "Still") files.push(`exercise_hold_frames/exercise_${String(row.id).padStart(4,"0")}.png`);
     if (exercise.directionSequence !== "None") files.push(`exercise_direction_videos/exercise_${String(row.id).padStart(4,"0")}.mp4`);
@@ -50,7 +59,6 @@ export async function checkFixedPositionReviews(assetsRoot = assets) {
     for (const file of files) mediaChecks.push([assetsRoot, file, row.media[file], `Pose review is stale: ${file}`]);
   }
   assert.deepEqual(findPositionCoverageDeficiencies(catalog, review.exercises), [], "Fixed positions need complete opposite blocks");
-  const reaction = JSON.parse(await readFile(path.join(assets, "reaction_drills.json"), "utf8"));
   const responseFiles = [...new Set(reaction.families.flatMap(family => family.actions.map(action => action.video)))];
   assert.deepEqual(Object.keys(review.reactionMedia), responseFiles);
   for (const file of responseFiles) mediaChecks.push([assets, file, review.reactionMedia[file], `Reaction pose review is stale: ${file}`]);
