@@ -18,7 +18,8 @@ internal static class WorkoutVarietyPolicy
         IReadOnlyList<AtomicSequenceCandidate> sourceCandidates,
         int required = RequiredMovementChoices,
         CancellationToken cancellationToken = default,
-        ulong groupsToValidate = ulong.MaxValue)
+        ulong groupsToValidate = ulong.MaxValue,
+        int sidedBlockBudget = int.MaxValue)
     {
         if (groupCount < 1 || groupCount > 63 || workoutMinutes < 1 || required < 1)
             throw new ArgumentOutOfRangeException(nameof(groupCount));
@@ -32,7 +33,7 @@ internal static class WorkoutVarietyPolicy
         // in a feasibility witness. Cache only that structural equivalence, never
         // anatomical names, ratings, preferences, or a guessed average block cost.
         var signatures = families.ToDictionary(family => family.Key, family => string.Join('|', family
-            .Select(candidate => $"{candidate.CoverageMask}:{candidate.BlockCount}")
+            .Select(candidate => $"{candidate.CoverageMask}:{candidate.BlockCount}:{candidate.SidedBlocks}")
             .Distinct().Order(StringComparer.Ordinal)));
         var feasible = new Dictionary<string, bool>(StringComparer.Ordinal);
         var deficits = new List<WorkoutVarietyDeficiency>();
@@ -47,13 +48,13 @@ internal static class WorkoutVarietyPolicy
                 bool selectable = false;
                 foreach (AtomicSequenceCandidate pinned in family.Where(candidate => (candidate.CoverageMask & bit) != 0))
                 {
-                    string key = $"{signatures[family.Key]}@{pinned.CoverageMask}:{pinned.BlockCount}";
+                    string key = $"{signatures[family.Key]}@{pinned.CoverageMask}:{pinned.BlockCount}:{pinned.SidedBlocks}";
                     if (!feasible.TryGetValue(key, out bool fits))
                     {
                         AtomicSequenceCandidate[] remaining = candidates.Where(candidate =>
                             candidate.MovementId != pinned.MovementId &&
                             (candidate.CoverageMask & pinned.CoverageMask) == 0).Prepend(pinned).ToArray();
-                        fits = AtomicSequenceLineupSolver.Solve(groupCount, workoutMinutes, remaining, cancellationToken) is not null;
+                        fits = AtomicSequenceLineupSolver.Solve(groupCount, workoutMinutes, remaining, cancellationToken, sidedBlockBudget) is not null;
                         feasible[key] = fits;
                     }
                     if (fits) { selectable = true; break; }

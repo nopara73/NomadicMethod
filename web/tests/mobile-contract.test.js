@@ -422,11 +422,11 @@ test("web and mobile persist hard-first block-aware workout allocation", () => {
   );
   assert.match(
     sessionService,
-    /blockCostByGroup[\s\S]*SequenceBlocks\.Length[\s\S]*remainingMinutes[\s\S]*var fillable[\s\S]*repeatableCosts\.Any/,
+    /blockCostByGroup[\s\S]*SequenceBlocks\.Length[\s\S]*GetSequenceFillTable\(remainingMinutes, remainingSidedBlocks, costs\.Values\)/,
   );
   assert.match(
     workoutModule,
-    /blockCostByGroup[\s\S]*sequenceBlocks\.length[\s\S]*remainingMinutes[\s\S]*const fillable[\s\S]*repeatableCosts\.some/,
+    /blockCostByGroup[\s\S]*sequenceBlocks\.length[\s\S]*getSequenceFillTable\(remainingMinutes, remainingSidedBlocks, repeatableMetadata\)/,
   );
   assert.match(
     sessionService,
@@ -797,7 +797,7 @@ test("web and mobile persist one combined duration and modifier selection contex
   );
   assert.match(
     modifierPolicy,
-    /FindCompleteLineupDeficiencies[\s\S]*GetMaximumCompleteLineupSize/,
+    /FindCompleteLineupDeficiencies[\s\S]*GetMaximumLineupSize\(exercises, groups, profile, minutes, allowRepeatedMovements: true,\s*sidedBlockBudget: WorkoutSequencePolicy\.GetSidedBlockBudget\(minutes\)\)/,
   );
   assert.match(
     workoutModule,
@@ -816,7 +816,7 @@ test("web and mobile persist one combined duration and modifier selection contex
   assert.doesNotMatch(workoutModule, /1\s*<<\s*MODIFIER_RULES\.length/);
   assert.match(
     workoutModule,
-    /findCompleteWorkoutProfileLineupDeficiencies[\s\S]*getMaximumCompleteLineupSize/,
+    /findCompleteWorkoutProfileLineupDeficiencies[\s\S]*getMaximumLineupSize\(exercises, groups, profile, minutes, true, getSidedBlockBudget\(minutes\)\)/,
   );
   for (const heavyCatalogInvariant of [
     "findWorkoutModifierPairCoverageDeficiencies",
@@ -1451,7 +1451,7 @@ test("web and mobile apply rolling muscular recovery by primary muscle", () => {
   assert.match(workoutModule, /acceptedDifficultyWeight/);
   assert.match(
     sessionService,
-    /var baseUtilities = new BigInteger\[groups\.Count, candidates\.Count\][\s\S]*var anchorUtilities = new BigInteger\[groups\.Count, candidates\.Count\][\s\S]*utilitiesByGroup/,
+    /var baseUtilities = new BigInteger\[groups\.Count, candidates\.Count\][\s\S]*var anchorUtilities = new BigInteger\[groups\.Count, candidates\.Count\][\s\S]*utilities\[index\] = includeSlotPreference \? anchorUtilities\[index, candidateIndex\] : baseUtilities\[index, candidateIndex\]/,
   );
   assert.match(
     workoutModule,

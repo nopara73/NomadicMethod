@@ -144,14 +144,16 @@ public sealed partial class ExerciseSessionService
             state.ActiveSetCountsBySelectionGroupId = new(previousCounts, StringComparer.Ordinal);
             state.ActiveExtraSetSelectionGroupIds = new(previousExtra, StringComparer.Ordinal);
             state.ActiveSelectionGroupOrder = [];
+            int sidedBudget = GetLineupSidedBlockBudget(state, locked, previousCounts);
             EnsurePlannableWorkoutAvailability(state, state.ActiveWorkoutMinutes, state.ActiveWorkoutModifiers, groups, lockedExercises,
-                locked.Sum(p => (previousCounts.GetValueOrDefault(p.Anchor.Id, 1) - 1) * p.Root.SequenceBlocks.Length));
+                locked.Sum(p => (previousCounts.GetValueOrDefault(p.Anchor.Id, 1) - 1) * p.Root.SequenceBlocks.Length), sidedBudget);
             var lineup = ChooseBestDistinctLineup(state, groups, state.ActiveWorkoutModifiers,
                 currentExerciseIds: lockedExercises,
                 allowSavedSelectionException: lockedSelectionGroupIds is not null,
                 modifierTransitionProtectedGroupIds: lockedExercises.Keys.ToHashSet(StringComparer.Ordinal),
                 reservedRepeatMinutes: locked.Sum(p => (previousCounts.GetValueOrDefault(p.Anchor.Id, 1) - 1) *
-                    p.Root.SequenceBlocks.Length));
+                    p.Root.SequenceBlocks.Length),
+                sidedBlockBudget: sidedBudget);
             ApplyDistinctLineup(state, groups, lineup, clearChangedProgress: false);
             RebalanceNewExercisesByMuscleBalance(state, lockedSelectionGroupIds);
             if (lockedSelectionGroupIds is not null) SetEditedSelectionOrder(state, locked.Select(p => p.Anchor.Id).ToArray());
@@ -314,6 +316,7 @@ public sealed partial class ExerciseSessionService
         try
         {
             state.ActiveWorkoutMinutes = minutes;
+            int sidedBudget = GetLineupSidedBlockBudget(state, prefix, protectedSets);
             if (UsesCircuits(state)) state.ActiveSetOrderPrefix = GetSetOrderThroughRound(priorRounds, current);
             UpdateSequenceCatalog(state, minutes, prefix.Select(p => p.Root.Id).ToHashSet());
             state.ActiveSimpleRoundSelectionGroupIds = priorRounds
@@ -340,10 +343,11 @@ public sealed partial class ExerciseSessionService
                         state, target, state.ActiveWorkoutModifiers,
                         currentExerciseIds: lockedExercises, allowSavedSelectionException: true,
                         modifierTransitionProtectedGroupIds: protectedGroups,
-                        reservedRepeatMinutes: protectedCount - prefix.Sum(p => p.Root.SequenceBlocks.Length));
+                        reservedRepeatMinutes: protectedCount - prefix.Sum(p => p.Root.SequenceBlocks.Length),
+                        sidedBlockBudget: sidedBudget);
                     IReadOnlyDictionary<string, int> lineup = ResolveEligibleLineup(state, groups,
                         state.ActiveWorkoutModifiers, protectedGroups,
-                        protectedCount - prefix.Sum(p => p.Root.SequenceBlocks.Length), Plan, out groups);
+                        protectedCount - prefix.Sum(p => p.Root.SequenceBlocks.Length), Plan, out groups, sidedBudget);
                     ApplyResolvedSelectionGroups(state, groups, protectedGroups);
                     ApplyDistinctLineup(state, groups, lineup, clearChangedProgress: false);
                     if (UsesCircuits(state)) SetEditedSelectionOrder(state, lockedIds);

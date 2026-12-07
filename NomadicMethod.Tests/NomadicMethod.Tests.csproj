@@ -18,6 +18,7 @@
     <None Include="..\docs\catalog-audit\hard-floor-locomotion-review-2026-10-31.json" Link="Assets\hard-floor-locomotion-review.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\web\tests\fixtures\arm-pulses.json" Link="Assets\arm-pulses.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\web\tests\fixtures\complete-fitness-ratings-cases.json" Link="Assets\complete-fitness-ratings-cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\web\tests\fixtures\sided-budget-cases.json" Link="Assets\sided-budget-cases.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\web\tests\fixtures\workout-variety-cases.json" Link="Assets\workout-variety-cases.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\NomadicMethod\Services\WorkoutVarietyPolicy.cs" Link="Production\Services\WorkoutVarietyPolicy.cs" />
     <Compile Include="..\NomadicMethod\Services\ExerciseSessionService.Variety.cs" Link="Production\Services\ExerciseSessionService.Variety.cs" />

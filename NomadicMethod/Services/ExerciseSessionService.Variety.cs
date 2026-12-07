@@ -19,9 +19,31 @@ public sealed partial class ExerciseSessionService
         new(exercises, random, utcNowProvider, localTimeZone, fitnessRatings,
             WorkoutVarietyPolicy.RequiredMovementChoices);
 
+    private static int GetSidedBlockBudget(WorkoutState state) =>
+        state.ActiveCoverageAccountingVersion >= WorkoutSequencePolicy.SidedBudgetPlanningVersion
+            ? WorkoutSequencePolicy.GetSidedBlockBudget(state.ActiveWorkoutMinutes) : int.MaxValue;
+
+    // The solver budgets the first set of each locked selection with the other
+    // placements. Reserve any extra sets of that selection before solving.
+    private static int GetLineupSidedBlockBudget(WorkoutState state,
+        IEnumerable<SelectedSequencePlacement> locked, IReadOnlyDictionary<string, int> setCounts)
+    {
+        int budget = GetSidedBlockBudget(state);
+        if (budget == int.MaxValue) return budget;
+        int sidedBlocks = 0, reserved = 0;
+        foreach (SelectedSequencePlacement placement in locked)
+        {
+            int cost = WorkoutSequencePolicy.GetSidedBlockCount(placement.Root);
+            sidedBlocks += cost;
+            reserved += cost * (setCounts.GetValueOrDefault(placement.Anchor.Id, 1) - 1);
+        }
+        return Math.Max(budget - reserved, sidedBlocks);
+    }
+
     private void EnsurePlannableWorkoutAvailability(WorkoutState state, int minutes, WorkoutModifiers modifiers,
         IReadOnlyList<WorkoutGroup>? actualGroups = null,
-        IReadOnlyDictionary<string, int>? protectedRoots = null, int reservedRepeatMinutes = 0)
+        IReadOnlyDictionary<string, int>? protectedRoots = null, int reservedRepeatMinutes = 0,
+        int? sidedBlockBudget = null)
     {
         if (_minimumMovementChoices <= 1) return;
         int[][] zones = GetFitnessSelectionZones(state);
@@ -31,16 +53,17 @@ public sealed partial class ExerciseSessionService
         bool partiallyAssessed = _fitnessRatings is FitnessRatingCatalog &&
             zones.Any(zone => zone.Length > 0) && zones.Any(zone => zone.Length == 0);
         EnsureSelectableWorkoutVariety(state, minutes, modifiers, actualGroups,
-            protectedRoots, reservedRepeatMinutes, partiallyAssessed ? 1 : _minimumMovementChoices);
+            protectedRoots, reservedRepeatMinutes, partiallyAssessed ? 1 : _minimumMovementChoices, sidedBlockBudget);
     }
 
     internal void EnsureSelectableWorkoutVariety(WorkoutState state, int minutes, WorkoutModifiers modifiers,
         IReadOnlyList<WorkoutGroup>? actualGroups = null,
         IReadOnlyDictionary<string, int>? protectedRoots = null, int reservedRepeatMinutes = 0,
-        int? requiredChoices = null)
+        int? requiredChoices = null, int? sidedBlockBudget = null)
     {
         if (requiredChoices is null && _minimumMovementChoices <= 1) return;
         int required = requiredChoices ?? _minimumMovementChoices;
+        int sidedBudget = sidedBlockBudget ?? GetSidedBlockBudget(state);
         string unavailable = required > 1 ? WorkoutVarietyPolicy.UnavailableMessage :
             FitnessSelectionPolicy.UnavailableMessage + " No complete exercise lineup exists for the eligible movements.";
         modifiers = NormalizeWorkoutModifiers(modifiers) & ~WorkoutModifiers.Light;
@@ -48,7 +71,7 @@ public sealed partial class ExerciseSessionService
         WorkoutGroup[] groups = actualGroups?.ToArray() ?? MassGroupingTaxonomy.GetResolution(Math.Min(minutes, 30)).Groups
             .Where(group => WorkoutModifierPolicy.IsSelectionGroupAvailable(group, modifiers)).ToArray();
         bool cacheable = (protectedRoots?.Count ?? 0) == 0 && reservedRepeatMinutes == 0;
-        string key = $"{required}:{minutes}:{(int)modifiers}:{actualGroups is null}:{_boundCatalogRevision}:" +
+        string key = $"{required}:{minutes}:{sidedBudget}:{(int)modifiers}:{actualGroups is null}:{_boundCatalogRevision}:" +
             string.Join(',', _boundSingleDirectionExerciseIds.Order()) + ":" +
             string.Join(',', eligibility.Where(entry => entry.Value).Select(entry => entry.Key).Order()) + ":" +
             string.Join('|', groups.Select(group => group.Id));
@@ -75,7 +98,8 @@ public sealed partial class ExerciseSessionService
             ulong mask = frozen.Aggregate(0UL, (value, entry) => value | 1UL << indexes[entry.Key]);
             int blocks = frozen.Select(entry => entry.Value).Distinct().Sum(id => byId[id].SequenceBlocks.Length);
             candidates.Add(new(root.Id, WorkoutModifierPolicy.GetSessionMovementId(root), mask,
-                blocks, new BigInteger[groups.Length], root.Id));
+                blocks, new BigInteger[groups.Length], root.Id,
+                frozen.Select(entry => entry.Value).Distinct().Sum(id => WorkoutSequencePolicy.GetSidedBlockCount(byId[id]))));
         }
         foreach (Exercise root in catalog.Where(exercise => exercise.SequenceBlocks.Length > 0 &&
             !protectedFamilies.Contains(WorkoutModifierPolicy.GetSessionMovementId(exercise))))
@@ -86,13 +110,15 @@ public sealed partial class ExerciseSessionService
                 !members.All(member => WorkoutModifierPolicy.IsCompatible(member, modifiers)))
                 continue;
             int cost = WorkoutSequencePolicy.GetBlockCount(root, minutes);
+            int sidedCost = WorkoutSequencePolicy.GetSidedBlockCount(root);
+            if (sidedCost > sidedBudget) continue;
             foreach (WorkoutGroup[] option in WorkoutSequencePolicy.GetPlacementOptions(root, byId, groups, includeSharedCoverage: true))
             {
                 if (option.Any(group => protectedRoots.ContainsKey(group.Id) ||
                     !IsWorkoutSelectionCandidate(state, root, group, modifiers, groups))) continue;
                 ulong mask = option.Aggregate(0UL, (value, group) => value | 1UL << indexes[group.Id]);
                 candidates.Add(new(root.Id, WorkoutModifierPolicy.GetSessionMovementId(root), mask, cost,
-                    new BigInteger[groups.Length], checked(cost * 10000 + root.Id)));
+                    new BigInteger[groups.Length], checked(cost * 10000 + root.Id), sidedCost));
             }
         }
         // A raw shortage already proves failure. Avoid running exact witnesses
@@ -101,7 +127,7 @@ public sealed partial class ExerciseSessionService
             .All(index => candidates.Where(candidate => (candidate.CoverageMask & (1UL << index)) != 0)
                 .Select(candidate => candidate.MovementId).Distinct().Take(required).Count() >= required);
         bool sufficient = groups.Length > 0 && rawSupply && (validateMask == 0 || WorkoutVarietyPolicy.FindDeficiencies(groups.Length,
-            minutes - reservedRepeatMinutes, candidates, required, _planningCancellationToken, validateMask).Count == 0);
+            minutes - reservedRepeatMinutes, candidates, required, _planningCancellationToken, validateMask, sidedBudget).Count == 0);
         if (cacheable)
         {
             if (_workoutVarietyCache.Count >= 64) _workoutVarietyCache.Clear();

@@ -100,6 +100,9 @@ public sealed partial class ExerciseSessionService
         int freeBlocks = state.ActiveWorkoutMinutes - placements.Where(other => other.Anchor.Id != placement.Anchor.Id)
             .Sum(other => other.Root.SequenceBlocks.Length * (protectedIds.Contains(other.Anchor.Id)
                 ? state.ActiveSetCountsBySelectionGroupId[other.Anchor.Id] : 1));
+        int sidedBudget = GetLineupSidedBlockBudget(state, placements.Where(p => protectedIds.Contains(p.Anchor.Id)),
+            state.ActiveSetCountsBySelectionGroupId) - placements.Where(p => p.Anchor.Id != placement.Anchor.Id)
+                .Sum(p => WorkoutSequencePolicy.GetSidedBlockCount(p.Root));
         var scheduledPhases = GetScheduledPhaseByGroupId(state, state.ActiveSetCountsBySelectionGroupId);
         WorkoutExercisePhase phase = scheduledPhases[placement.Anchor.Id];
         var candidatesByCost = _exercises.Where(root => root.SequenceBlocks.Length > 0 &&
@@ -122,7 +125,7 @@ public sealed partial class ExerciseSessionService
                         scheduledPhaseByGroupId: scheduledPhases,
                         reservedRepeatMinutes: state.ActiveWorkoutMinutes - candidates.Key,
                         allowedExerciseIds: allowedRoots,
-                        selectionGeometryOverride: [placement], preserveGeometryBlockLengths: false);
+                        selectionGeometryOverride: [placement], preserveGeometryBlockLengths: false, sidedBlockBudget: sidedBudget);
                 }
                 catch (InvalidOperationException error) when (
                     error.Message.Contains("No complete exercise lineup exists", StringComparison.Ordinal))

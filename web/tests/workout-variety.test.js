@@ -8,13 +8,18 @@ const now=()=>Date.parse('2026-10-31T01:00:00Z');
 function catalogFor(item) {
   return getResolution(30).groups.flatMap((group,index)=>Array.from({length:item.copies},(_,copy)=>{
     const id=1000+index*10+copy, blocks=index===0?item.firstBlocks:item.otherBlocks;
+    const directions = index > 0 && item.otherDirections;
+    const sides = blocks === 2 && !directions;
     return {id,name:`Exercise ${id}`,video:`exercise_${id}.mp4`,primaryCanonicalGroup:group.canonicalGroups[0],secondaryCanonicalGroups:[],
       sessionMovementId:item.aliases?1000+index*10:id,score:0,muscularDemand:item.light&&copy===1?2:0,
       practice:'Test',motionProfile:'Test',mode:'Repetition',presentation:'Motion',holdFramePercent:0,
-      sideSequence:blocks===2?'ScreenLeftThenRight':'Continuous',
-      sequenceBlocks:Array.from({length:blocks},(_,b)=>({exerciseId:id,sideCue:blocks===2?(b?'ScreenRight':'ScreenLeft'):'None',directionCue:'None',mirrorMedia:b===1,mediaSegment:'Full'})),
+      sideSequence: sides ? 'ScreenLeftThenRight' : 'Continuous',
+      sequenceBlocks: Array.from({length:blocks}, (_,b) => ({
+        exerciseId: id, sideCue: sides ? (b ? 'ScreenRight' : 'ScreenLeft') : 'None',
+        directionCue: directions ? (b ? 'Backward' : 'Forward') : 'None', mirrorMedia: sides && b === 1, mediaSegment: 'Full',
+      })),
       onlyFeetTouchGround:true,floorContactPoints:'Feet',shoeAgnostic:true,maxSpaceMeters:2,equipment:'None',silent:true,
-      mirrorRelationship:'Agnostic',minimumMirrorCoverage:'None',directionSequence:'None',locomotionSpace:'None',
+      mirrorRelationship:'Agnostic',minimumMirrorCoverage:'None',directionSequence: directions ? 'ForwardThenBackward' : 'None',locomotionSpace:'None',
       hardFloorCompatibility:'Compatible',upperBodyClothingRequirement:'Agnostic',shyCompatibility:'Compatible'};
   }));
 }
@@ -48,14 +53,14 @@ test('additional distinct selections and Ready survive a cold reopen unchanged',
   const rounds=JSON.stringify(session.getActiveGroups()), log=JSON.stringify(session.state.activeWorkoutSession);
   const restored=new WorkoutSession(catalog,structuredClone(session.state),()=>0.9,()=>now()+7*86400000);
   restored.initialize();
-  assert.equal(restored.state.activeCoverageAccountingVersion,2);
+  assert.equal(restored.state.activeCoverageAccountingVersion,3);
   assert.equal(JSON.stringify(restored.getActiveGroups()),rounds);
   assert.equal(JSON.stringify(restored.state.activeWorkoutSession),log);
   assert.equal(restored.state.pendingMovementGroupId,null);
 });
 
 test('older allocation versions are retained on reopen',()=>{
-  for(const version of [0,1]) {
+  for(const version of [0,1,2]) {
     const {session,catalog}=start(cases[1]);
     session.state.activeCoverageAccountingVersion=version;
     const rounds=JSON.stringify(session.getActiveGroups());

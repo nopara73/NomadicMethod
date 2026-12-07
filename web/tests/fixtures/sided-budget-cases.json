@@ -1,0 +1,7 @@
+[
+  { "minutes": 3, "pairLengths": [2], "expectedBlocks": 0 },
+  { "minutes": 5, "pairLengths": [2], "expectedBlocks": 0 },
+  { "minutes": 7, "pairLengths": [2, 2], "expectedBlocks": 2 },
+  { "minutes": 10, "pairLengths": [3, 2], "expectedBlocks": 3 },
+  { "minutes": 15, "pairLengths": [2, 2, 2], "expectedBlocks": 4 }
+]

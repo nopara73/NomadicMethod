@@ -8,7 +8,8 @@ internal sealed record AtomicSequenceCandidate(
     ulong CoverageMask,
     int BlockCount,
     BigInteger[] UtilitiesByGroup,
-    int TieOrder)
+    int TieOrder,
+    int SidedBlocks = 0)
 {
     public BigInteger Utility => UtilitiesByGroup
         .Where((_, groupIndex) =>
@@ -18,7 +19,8 @@ internal sealed record AtomicSequenceCandidate(
 
 internal sealed record AtomicSequenceLineup(
     IReadOnlyDictionary<int, int> ExerciseIdByGroupIndex,
-    BigInteger Utility);
+    BigInteger Utility,
+    int SidedBlocks);
 
 internal static class AtomicSequenceLineupSolver
 {
@@ -26,7 +28,8 @@ internal static class AtomicSequenceLineupSolver
         int groupCount,
         int workoutMinutes,
         IReadOnlyList<AtomicSequenceCandidate> sourceCandidates,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int sidedBlockBudget = int.MaxValue)
     {
         cancellationToken.ThrowIfCancellationRequested();
         // Separate complete placements may repeat a movement. Only the solver's
@@ -45,14 +48,16 @@ internal static class AtomicSequenceLineupSolver
                 return candidate with { MovementId = occupancyKey };
             })
             .ToArray();
-        return Solve(groupCount, workoutMinutes, repeatableCandidates, cancellationToken);
+        return Solve(groupCount, workoutMinutes, repeatableCandidates, cancellationToken, sidedBlockBudget);
     }
 
     public static AtomicSequenceLineup? Solve(
         int groupCount,
         int workoutMinutes,
         IReadOnlyList<AtomicSequenceCandidate> sourceCandidates,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int sidedBlockBudget = int.MaxValue,
+        AtomicSequenceLineup? sharedCoverageBaseline = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentOutOfRangeException.ThrowIfLessThan(groupCount, 1);
@@ -65,6 +70,7 @@ internal static class AtomicSequenceLineupSolver
                 candidate.CoverageMask != 0 &&
                 (candidate.CoverageMask & ~allGroupsMask) == 0 &&
                 candidate.BlockCount > 0 &&
+                candidate.SidedBlocks <= sidedBlockBudget &&
                 candidate.UtilitiesByGroup.Length == groupCount)
             .ToArray();
 
@@ -81,6 +87,47 @@ internal static class AtomicSequenceLineupSolver
             .ThenBy(candidate => candidate.BlockCount)
             .ToArray();
 
+        if (sharedCoverageBaseline is not null)
+        {
+            // Improving an already valid short plan needs only one compound
+            // substitution at a time. An exhaustive combination of shared
+            // placements is reserved for the ordinary no-lineup fallback.
+            AtomicSequenceLineup improved = sharedCoverageBaseline;
+            foreach (AtomicSequenceCandidate shared in multiGroupCandidates
+                .Where(c => c.SidedBlocks > 0 || c.BlockCount < BitOperations.PopCount(c.CoverageMask))
+                .DistinctBy(c => (c.CoverageMask, c.BlockCount, c.SidedBlocks)))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                ulong remainingMask = allGroupsMask & ~shared.CoverageMask;
+                var usedMovements = new HashSet<int> { shared.MovementId };
+                int spareBlocks = workoutMinutes - shared.BlockCount - BitOperations.PopCount(remainingMask);
+                int sidesLeft = sidedBlockBudget - shared.SidedBlocks;
+                if (spareBlocks < 0) continue;
+                BigInteger upperBound = shared.Utility;
+                bool sidesCanFit = shared.SidedBlocks > 0;
+                for (int i = 0; i < groupCount; i++)
+                {
+                    if ((remainingMask & (1UL << i)) == 0) continue;
+                    BigInteger bestForGroup = 0;
+                    foreach (AtomicSequenceCandidate option in singletonCandidatesByGroup[i])
+                    {
+                        if (option.BlockCount > spareBlocks + 1 || option.SidedBlocks > sidesLeft ||
+                            usedMovements.Contains(option.MovementId)) continue;
+                        sidesCanFit |= option.SidedBlocks > 0;
+                        bestForGroup = BigInteger.Max(bestForGroup, option.UtilitiesByGroup[i]);
+                    }
+                    upperBound += bestForGroup;
+                }
+                if (!sidesCanFit || upperBound <= improved.Utility) continue;
+                AtomicSequenceLineup? alternative = CompleteWithSingletons(groupCount,
+                    workoutMinutes, remainingMask, [shared], usedMovements,
+                    singletonCandidatesByGroup, cancellationToken, sidedBlockBudget);
+                if (alternative is { SidedBlocks: > 0 } && alternative.Utility > improved.Utility)
+                    improved = alternative;
+            }
+            return improved;
+        }
+
         if (multiGroupCandidates.Length == 0)
         {
             return CompleteWithSingletons(
@@ -89,7 +136,7 @@ internal static class AtomicSequenceLineupSolver
                 allGroupsMask,
                 [],
                 new HashSet<int>(),
-                singletonCandidatesByGroup, cancellationToken);
+                singletonCandidatesByGroup, cancellationToken, sidedBlockBudget);
         }
 
         AtomicSequenceCandidate[][] candidatesByGroup = Enumerable.Range(0, groupCount)
@@ -113,7 +160,7 @@ internal static class AtomicSequenceLineupSolver
             allGroupsMask,
             [],
             new HashSet<int>(),
-            singletonCandidatesByGroup, cancellationToken);
+            singletonCandidatesByGroup, cancellationToken, sidedBlockBudget);
         var selected = new List<AtomicSequenceCandidate>();
         var selectedMovementIds = new HashSet<int>();
 
@@ -131,6 +178,8 @@ internal static class AtomicSequenceLineupSolver
             }
             BigInteger upperBound = utility;
             int remainingBlocks = workoutMinutes - selected.Sum(candidate => candidate.BlockCount);
+            int remainingSidedBlocks = sidedBlockBudget - selected.Sum(candidate => candidate.SidedBlocks);
+            if (remainingSidedBlocks < 0) return;
             long minimumScaledBlocks = 0;
             for (int groupIndex = 0; groupIndex < groupCount; groupIndex++)
             {
@@ -142,6 +191,7 @@ internal static class AtomicSequenceLineupSolver
                 {
                     if (selectedMovementIds.Contains(candidate.MovementId) ||
                         candidate.BlockCount > remainingBlocks ||
+                        candidate.SidedBlocks > remainingSidedBlocks ||
                         candidate.CoverageMask != groupMask &&
                             (candidate.CoverageMask & decidedMask) != 0) continue;
                     BigInteger value = candidate.UtilitiesByGroup[groupIndex];
@@ -172,7 +222,7 @@ internal static class AtomicSequenceLineupSolver
                     allGroupsMask & ~coveredMask,
                     selected,
                     selectedMovementIds,
-                    singletonCandidatesByGroup, cancellationToken);
+                    singletonCandidatesByGroup, cancellationToken, sidedBlockBudget);
                 if (completed is not null &&
                     (best is null || completed.Utility > best.Utility))
                 {
@@ -227,7 +277,8 @@ internal static class AtomicSequenceLineupSolver
         IReadOnlyList<AtomicSequenceCandidate> fixedCandidates,
         IReadOnlySet<int> fixedMovementIds,
         IReadOnlyList<AtomicSequenceCandidate[]> singletonCandidatesByGroup,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int sidedBlockBudget)
     {
         cancellationToken.ThrowIfCancellationRequested();
         int[] singletonGroupIndexes = Enumerable.Range(0, groupCount)
@@ -237,7 +288,8 @@ internal static class AtomicSequenceLineupSolver
         var selectedByGroupIndex = new Dictionary<int, AtomicSequenceCandidate>();
         int fixedBlockCount = fixedCandidates.Sum(candidate => candidate.BlockCount);
         int availableSingletonBlocks = workoutMinutes - fixedBlockCount;
-        if (availableSingletonBlocks < singletonGroupIndexes.Length)
+        int availableSidedBlocks = sidedBlockBudget - fixedCandidates.Sum(candidate => candidate.SidedBlocks);
+        if (availableSingletonBlocks < singletonGroupIndexes.Length || availableSidedBlocks < 0)
         {
             return null;
         }
@@ -248,7 +300,8 @@ internal static class AtomicSequenceLineupSolver
             foreach (int groupIndex in singletonGroupIndexes)
             {
                 int minimum = singletonCandidatesByGroup[groupIndex]
-                    .Where(candidate => !fixedMovementIds.Contains(candidate.MovementId))
+                    .Where(candidate => !fixedMovementIds.Contains(candidate.MovementId) &&
+                        candidate.SidedBlocks <= availableSidedBlocks)
                     .Select(candidate => candidate.BlockCount)
                     .DefaultIfEmpty(int.MaxValue)
                     .Min();
@@ -262,6 +315,7 @@ internal static class AtomicSequenceLineupSolver
             // over-budget choices cannot occupy a slot's only fitting movement.
             bool Fits(AtomicSequenceCandidate candidate, int groupIndex) =>
                 !fixedMovementIds.Contains(candidate.MovementId) &&
+                candidate.SidedBlocks <= availableSidedBlocks &&
                 candidate.BlockCount <= minimumBlocksByGroup[groupIndex] + spareBlocks;
 
             int[] movementIds = singletonGroupIndexes
@@ -328,6 +382,7 @@ internal static class AtomicSequenceLineupSolver
 
         if (!ReduceToBlockCapacity(
                 workoutMinutes,
+                sidedBlockBudget,
                 fixedCandidates,
                 selectedByGroupIndex,
                 singletonCandidatesByGroup))
@@ -356,12 +411,14 @@ internal static class AtomicSequenceLineupSolver
         }
 
         return exerciseIdByGroupIndex.Count == groupCount
-            ? new AtomicSequenceLineup(exerciseIdByGroupIndex, utilityTotal)
+            ? new AtomicSequenceLineup(exerciseIdByGroupIndex, utilityTotal,
+                fixedCandidates.Concat(selectedByGroupIndex.Values).Sum(candidate => candidate.SidedBlocks))
             : null;
     }
 
     private static bool ReduceToBlockCapacity(
         int workoutMinutes,
+        int sidedBlockBudget,
         IReadOnlyList<AtomicSequenceCandidate> fixedCandidates,
         IDictionary<int, AtomicSequenceCandidate> selectedByGroupIndex,
         IReadOnlyList<AtomicSequenceCandidate[]> singletonCandidatesByGroup)
@@ -372,7 +429,8 @@ internal static class AtomicSequenceLineupSolver
                 .Concat(selectedByGroupIndex.Values)
                 .ToArray();
             int baseBlockCount = placements.Sum(candidate => candidate.BlockCount);
-            if (baseBlockCount > workoutMinutes)
+            int sidesLeft = sidedBlockBudget - placements.Sum(candidate => candidate.SidedBlocks);
+            if (baseBlockCount > workoutMinutes || sidesLeft < 0)
             {
                 return false;
             }
@@ -381,22 +439,19 @@ internal static class AtomicSequenceLineupSolver
             {
                 return true;
             }
-            int[] costs = placements
-                .Select(candidate => candidate.BlockCount)
-                .Distinct()
-                .ToArray();
-            var fillable = new bool[remainingBlocks + 1];
-            fillable[0] = true;
-            for (int value = 1; value <= remainingBlocks; value++)
-            {
-                fillable[value] = costs.Any(cost =>
-                    cost <= value && fillable[value - cost]);
-            }
-            return fillable[remainingBlocks];
+            if (placements.Any(candidate => candidate.BlockCount == 1 && candidate.SidedBlocks == 0))
+                return true;
+            bool budgetBinds = sidesLeft < remainingBlocks && placements.Any(candidate => candidate.SidedBlocks > 0);
+            int budget = budgetBinds ? sidesLeft : 0;
+            var fillable = WorkoutSequencePolicy.GetSequenceFillTable(remainingBlocks, budget,
+                placements.Select(candidate => (candidate.BlockCount, budgetBinds ? candidate.SidedBlocks : 0, 0)));
+            return fillable[remainingBlocks, budget] >= 0;
         }
 
         while (!CanAllocate())
         {
+            int spareSidedBlocks = sidedBlockBudget - fixedCandidates.Concat(selectedByGroupIndex.Values)
+                .Sum(candidate => candidate.SidedBlocks);
             HashSet<int> usedMovementIds = fixedCandidates
                 .Concat(selectedByGroupIndex.Values)
                 .Select(candidate => candidate.MovementId)
@@ -410,7 +465,12 @@ internal static class AtomicSequenceLineupSolver
                          singletonCandidatesByGroup[groupIndex])
                 {
                     int savedBlocks = current.BlockCount - alternative.BlockCount;
-                    if (savedBlocks <= 0 ||
+                    int savedSidedBlocks = current.SidedBlocks - alternative.SidedBlocks;
+                    if ((spareSidedBlocks < 0
+                            ? savedSidedBlocks <= 0
+                            : savedSidedBlocks < -spareSidedBlocks ||
+                                savedBlocks < 0 || savedBlocks == 0 &&
+                                (savedSidedBlocks <= 0 || sidedBlockBudget == int.MaxValue)) ||
                         alternative.MovementId != current.MovementId &&
                         usedMovementIds.Contains(alternative.MovementId))
                     {

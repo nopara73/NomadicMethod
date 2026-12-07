@@ -5,6 +5,36 @@ namespace NomadicMethod.Services;
 
 public static class WorkoutSequencePolicy
 {
+    internal const int SidedBudgetPlanningVersion = 3;
+
+    public static int GetSidedBlockBudget(int minutes) => minutes * 3 / 10;
+
+    public static int GetSidedBlockCount(Exercise exercise) =>
+        exercise.SequenceBlocks.Any(block => block.SideCue != ExerciseSequenceSideCue.None)
+            ? exercise.SequenceBlocks.Length : 0;
+
+    // Each entry is the most Light work that can fill that many blocks,
+    // or -1 when exact length is impossible with the remaining side budget.
+    internal static int[,] GetSequenceFillTable(int blocks, int sidedBudget,
+        IEnumerable<(int Blocks, int SidedBlocks, int LightBlocks)> costs)
+    {
+        var options = costs.Distinct().ToArray();
+        var best = new int[blocks + 1, sidedBudget + 1];
+        for (int length = 1; length <= blocks; length++)
+        for (int budget = 0; budget <= sidedBudget; budget++)
+        {
+            int value = -1;
+            foreach (var cost in options)
+            {
+                if (cost.Blocks > length || cost.SidedBlocks > budget) continue;
+                int previous = best[length - cost.Blocks, budget - cost.SidedBlocks];
+                if (previous >= 0) value = Math.Max(value, previous + cost.LightBlocks);
+            }
+            best[length, budget] = value;
+        }
+        return best;
+    }
+
     public static bool CanUseSingleDirection(Exercise exercise) =>
         exercise.Id != WorkoutCatalogPolicy.SeatedDoubleLegCirclesId &&
         exercise.DirectionSequence != ExerciseDirectionSequence.None &&

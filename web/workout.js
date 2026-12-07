@@ -9,6 +9,7 @@ import { calculateFitnessProfile, inspectFitnessProfile, FITNESS_EVIDENCE_VERSIO
 import "./workout-duration.js";
 
 const CIRCUIT_ORDER_VERSION = 2;
+const SIDED_BUDGET_PLANNING_VERSION = 3;
 const SOFT_SURFACE_STATION = 32;
 
 export const SUPPORTED_MINUTES = globalThis.nomadicMethodDuration.minutes;
@@ -2754,6 +2755,7 @@ function isSequenceUnitEligible(
   const resolution = [...RESOLUTIONS.values()].find(candidate =>
     candidate.groups.some(known => known.id === group.id));
   const blockCount = getSequenceBlockCount(exercise, resolution.minutes);
+  if (getSidedBlockCount(exercise) > getSidedBlockBudget(resolution.minutes)) return false;
   if (blockCount === 1) return true;
   const available = resolution.groups.filter(candidate => isSelectionGroupAvailable(candidate, modifiers));
   return getSequencePlacementOptions(exercise, exercisesById, available).some(option =>
@@ -3131,7 +3133,8 @@ export function getMaximumCompleteLineupSize(exercises, groups, modifiers, worko
   return getMaximumLineupSize(exercises, groups, modifiers, workoutMinutes, true);
 }
 
-function getMaximumLineupSize(exercises, groups, modifiers, workoutMinutes, allowRepeatedMovements) {
+function getMaximumLineupSize(exercises, groups, modifiers, workoutMinutes, allowRepeatedMovements,
+  sidedBlockBudget = Infinity) {
   if (!Number.isInteger(workoutMinutes) || workoutMinutes < groups.length) {
     throw new RangeError("Workout minutes must fit every workout group.");
   }
@@ -3215,6 +3218,7 @@ function getMaximumLineupSize(exercises, groups, modifiers, workoutMinutes, allo
         movementId: getSessionMovementId(exercise),
         coverageMask,
         blockCount: exercise.sequenceBlocks.length,
+        sidedBlocks: getSidedBlockCount(exercise),
         utilitiesByGroup,
         tieOrder: exercise.id,
       });
@@ -3239,7 +3243,7 @@ function getMaximumLineupSize(exercises, groups, modifiers, workoutMinutes, allo
   const solution = solve(
     groups.length,
     workoutMinutes,
-    candidates,
+    candidates, sidedBlockBudget,
   );
   if (!solution) {
     throw new Error("Atomic lineup validation could not place empty muscle slots.");
@@ -3257,11 +3261,8 @@ export function findWorkoutProfileLineupDeficiencies(exercises) {
         return {
           minutes,
           profile,
-          maximumDistinctExerciseCount: getMaximumDistinctLineupSize(
-            exercises,
-            groups,
-            profile,
-            minutes,
+          maximumDistinctExerciseCount: getMaximumLineupSize(
+            exercises, groups, profile, minutes, false, getSidedBlockBudget(minutes),
           ),
           requiredDistinctExerciseCount: groups.length,
         };
@@ -3278,7 +3279,7 @@ export function findCompleteWorkoutProfileLineupDeficiencies(exercises) {
         .filter((group) => isSelectionGroupAvailable(group, profile));
       return {
         minutes, profile,
-        maximumCoveredGroupCount: getMaximumCompleteLineupSize(exercises, groups, profile, minutes),
+        maximumCoveredGroupCount: getMaximumLineupSize(exercises, groups, profile, minutes, true, getSidedBlockBudget(minutes)),
         requiredGroupCount: groups.length,
       };
     }).filter((result) => result.maximumCoveredGroupCount < result.requiredGroupCount));
@@ -3459,7 +3460,7 @@ function countMaskBits(mask) {
 }
 
 function solveAtomicSequenceLineupAllowingRepeatedMovements(
-  groupCount, workoutMinutes, sourceCandidates,
+  groupCount, workoutMinutes, sourceCandidates, sidedBlockBudget = Infinity,
 ) {
   // Occupancy keys belong only to the solver. Real identities, utilities and
   // complete blocks remain unchanged; aliases still share each placement key.
@@ -3469,19 +3470,22 @@ function solveAtomicSequenceLineupAllowingRepeatedMovements(
     if (!occupancyKeys.has(key)) occupancyKeys.set(key, occupancyKeys.size);
     return { ...candidate, movementId: occupancyKeys.get(key) };
   });
-  return solveAtomicSequenceLineup(groupCount, workoutMinutes, repeatableCandidates);
+  return solveAtomicSequenceLineup(groupCount, workoutMinutes, repeatableCandidates, sidedBlockBudget);
 }
 
 function solveAtomicSequenceLineup(
   groupCount,
   workoutMinutes,
   sourceCandidates,
+  sidedBlockBudget = Infinity,
+  sharedCoverageBaseline = null,
 ) {
   const allGroupsMask = (1n << BigInt(groupCount)) - 1n;
   const candidates = sourceCandidates.filter((candidate) =>
     candidate.coverageMask !== 0n &&
     (candidate.coverageMask & ~allGroupsMask) === 0n &&
     candidate.blockCount > 0 &&
+    (candidate.sidedBlocks ?? 0) <= sidedBlockBudget &&
     candidate.utilitiesByGroup.length === groupCount);
   const candidateUtility = (candidate) => candidate.utilitiesByGroup
     .reduce((sum, utility, groupIndex) =>
@@ -3512,21 +3516,21 @@ function solveAtomicSequenceLineup(
   const canAllocate = (placements) => {
     const baseBlockCount = placements.reduce((sum, candidate) =>
       sum + candidate.blockCount, 0);
-    if (baseBlockCount > workoutMinutes) {
+    const sidesLeft = sidedBlockBudget - placements.reduce((sum, candidate) => sum + (candidate.sidedBlocks ?? 0), 0);
+    if (baseBlockCount > workoutMinutes || sidesLeft < 0) {
       return false;
     }
     const remainingBlocks = workoutMinutes - baseBlockCount;
     if (remainingBlocks === 0) {
       return true;
     }
-    const costs = [...new Set(placements.map((candidate) => candidate.blockCount))];
-    const fillable = new Array(remainingBlocks + 1).fill(false);
-    fillable[0] = true;
-    for (let value = 1; value <= remainingBlocks; value += 1) {
-      fillable[value] = costs.some((cost) =>
-        cost <= value && fillable[value - cost]);
-    }
-    return fillable[remainingBlocks];
+    if (placements.some(candidate => candidate.blockCount === 1 && !candidate.sidedBlocks)) return true;
+    const budgetBinds = sidesLeft < remainingBlocks && placements.some(candidate => candidate.sidedBlocks > 0);
+    const budget = budgetBinds ? sidesLeft : 0;
+    const fillable = getSequenceFillTable(remainingBlocks, budget, placements.map(candidate => ({
+      cost: candidate.blockCount, sidedCost: budgetBinds ? candidate.sidedBlocks ?? 0 : 0, lightCost: 0,
+    })));
+    return fillable[remainingBlocks][budget] >= 0;
   };
 
   const completeWithSingletons = (singletonGroupsMask) => {
@@ -3537,7 +3541,8 @@ function solveAtomicSequenceLineup(
     const fixedBlockCount = selected.reduce((sum, candidate) =>
       sum + candidate.blockCount, 0);
     const availableSingletonBlocks = workoutMinutes - fixedBlockCount;
-    if (availableSingletonBlocks < singletonGroupIndexes.length) {
+    const availableSidedBlocks = sidedBlockBudget - selected.reduce((sum, candidate) => sum + (candidate.sidedBlocks ?? 0), 0);
+    if (availableSingletonBlocks < singletonGroupIndexes.length || availableSidedBlocks < 0) {
       return null;
     }
     if (singletonGroupIndexes.length > 0) {
@@ -3545,8 +3550,8 @@ function solveAtomicSequenceLineup(
       let spareBlocks = availableSingletonBlocks;
       for (const groupIndex of singletonGroupIndexes) {
         const minimum = singletonCandidatesByGroup[groupIndex].reduce(
-          (shortest, candidate) => selectedMovementIds.has(candidate.movementId)
-            ? shortest : Math.min(shortest, candidate.blockCount), Infinity);
+          (shortest, candidate) => selectedMovementIds.has(candidate.movementId) ||
+            (candidate.sidedBlocks ?? 0) > availableSidedBlocks ? shortest : Math.min(shortest, candidate.blockCount), Infinity);
         spareBlocks -= minimum;
         if (spareBlocks < 0) return null;
         minimumBlocksByGroup[groupIndex] = minimum;
@@ -3554,6 +3559,7 @@ function solveAtomicSequenceLineup(
 
       // Reserve the minimum blocks for the other slots before matching.
       const fits = (candidate, groupIndex) => !selectedMovementIds.has(candidate.movementId) &&
+        (candidate.sidedBlocks ?? 0) <= availableSidedBlocks &&
         candidate.blockCount <= minimumBlocksByGroup[groupIndex] + spareBlocks;
       const movementIds = [...new Map(singletonGroupIndexes
         .flatMap((groupIndex) => singletonCandidatesByGroup[groupIndex]
@@ -3603,15 +3609,18 @@ function solveAtomicSequenceLineup(
     }
 
     while (!canAllocate([...selected, ...selectedByGroupIndex.values()])) {
-      const usedMovementIds = new Set([
-        ...selected,
-        ...selectedByGroupIndex.values(),
-      ].map((candidate) => candidate.movementId));
+      const placements = [...selected, ...selectedByGroupIndex.values()];
+      const spareSidedBlocks = sidedBlockBudget - placements.reduce((sum, candidate) => sum + (candidate.sidedBlocks ?? 0), 0);
+      const usedMovementIds = new Set(placements.map(candidate => candidate.movementId));
       let replacement = null;
       for (const [groupIndex, current] of selectedByGroupIndex) {
         for (const alternative of singletonCandidatesByGroup[groupIndex]) {
           const savedBlocks = current.blockCount - alternative.blockCount;
-          if (savedBlocks <= 0 ||
+          const savedSidedBlocks = (current.sidedBlocks ?? 0) - (alternative.sidedBlocks ?? 0);
+          if ((spareSidedBlocks < 0
+                ? savedSidedBlocks <= 0
+                : savedSidedBlocks < -spareSidedBlocks || savedBlocks < 0 ||
+                  savedBlocks === 0 && (savedSidedBlocks <= 0 || sidedBlockBudget === Infinity)) ||
               (alternative.movementId !== current.movementId &&
                 usedMovementIds.has(alternative.movementId))) {
             continue;
@@ -3646,7 +3655,8 @@ function solveAtomicSequenceLineup(
       utility += candidate.utilitiesByGroup[groupIndex];
     }
     return exerciseIdByGroupIndex.size === groupCount
-      ? { exerciseIdByGroupIndex, utility }
+      ? { exerciseIdByGroupIndex, utility, sidedBlocks: [...selected, ...selectedByGroupIndex.values()]
+        .reduce((sum, candidate) => sum + (candidate.sidedBlocks ?? 0), 0) }
       : null;
   };
 
@@ -3660,6 +3670,8 @@ function solveAtomicSequenceLineup(
     }
     let upperBound = utility;
     const remainingBlocks = workoutMinutes - selected.reduce((sum, candidate) => sum + candidate.blockCount, 0);
+    const remainingSidedBlocks = sidedBlockBudget - selected.reduce((sum, candidate) => sum + (candidate.sidedBlocks ?? 0), 0);
+    if (remainingSidedBlocks < 0) return;
     let minimumScaledBlocks = 0;
     for (let groupIndex = 0; groupIndex < groupCount; groupIndex += 1) {
       const groupMask = 1n << BigInt(groupIndex);
@@ -3667,6 +3679,7 @@ function solveAtomicSequenceLineup(
       let maximum = null, minimumCost = Infinity;
       for (const candidate of candidatesByGroup[groupIndex]) {
         if (selectedMovementIds.has(candidate.movementId) || candidate.blockCount > remainingBlocks ||
+            (candidate.sidedBlocks ?? 0) > remainingSidedBlocks ||
             candidate.coverageMask !== groupMask && (candidate.coverageMask & decidedMask) !== 0n) continue;
         const value = candidate.utilitiesByGroup[groupIndex];
         if (maximum === null || value > maximum) maximum = value;
@@ -3725,6 +3738,43 @@ function solveAtomicSequenceLineup(
     search(decidedMask | nextGroupMask, coveredMask, utility);
   };
 
+  if (sharedCoverageBaseline) {
+    // Try one compound substitution at a time when a valid baseline exists.
+    let improved = sharedCoverageBaseline;
+    const seen = new Set();
+    for (const shared of multiGroupCandidates) {
+      const sidedBlocks = shared.sidedBlocks ?? 0;
+      if (!sidedBlocks && shared.blockCount >= countMaskBits(shared.coverageMask)) continue;
+      const shape = `${shared.coverageMask}:${shared.blockCount}:${sidedBlocks}`;
+      if (seen.has(shape)) continue;
+      seen.add(shape);
+      const remainingMask = allGroupsMask & ~shared.coverageMask;
+      const spareBlocks = workoutMinutes - shared.blockCount - countMaskBits(remainingMask);
+      if (spareBlocks < 0) continue;
+      const sidesLeft = sidedBlockBudget - sidedBlocks;
+      let upperBound = candidateUtility(shared);
+      let sidesCanFit = sidedBlocks > 0;
+      for (let index = 0; index < groupCount; index++) {
+        if ((remainingMask & (1n << BigInt(index))) === 0n) continue;
+        let bestForGroup = 0n;
+        for (const option of singletonCandidatesByGroup[index]) {
+          if (option.blockCount > spareBlocks + 1 || (option.sidedBlocks ?? 0) > sidesLeft ||
+              option.movementId === shared.movementId) continue;
+          sidesCanFit ||= option.sidedBlocks > 0;
+          if (option.utilitiesByGroup[index] > bestForGroup) bestForGroup = option.utilitiesByGroup[index];
+        }
+        upperBound += bestForGroup;
+      }
+      if (!sidesCanFit || upperBound <= improved.utility) continue;
+      selected.push(shared);
+      selectedMovementIds.add(shared.movementId);
+      const alternative = completeWithSingletons(remainingMask);
+      selected.pop();
+      selectedMovementIds.delete(shared.movementId);
+      if (alternative?.sidedBlocks > 0 && alternative.utility > improved.utility) improved = alternative;
+    }
+    return improved;
+  }
   if (multiGroupCandidates.length === 0) {
     return completeWithSingletons(allGroupsMask);
   }
@@ -4073,7 +4123,7 @@ function normalizeStateShape(raw) {
   state.catalogRevision = Number.isInteger(raw.catalogRevision)
     ? raw.catalogRevision
     : 0;
-  state.activeCoverageAccountingVersion = [1, 2].includes(raw.activeCoverageAccountingVersion)
+  state.activeCoverageAccountingVersion = [1, 2, SIDED_BUDGET_PLANNING_VERSION].includes(raw.activeCoverageAccountingVersion)
     ? raw.activeCoverageAccountingVersion : 0;
   state.activeSetupOrderVersion = [1, CIRCUIT_ORDER_VERSION].includes(raw.activeSetupOrderVersion)
     ? raw.activeSetupOrderVersion : 0;
@@ -4826,6 +4876,38 @@ const SHY_CORRECTION_IDS = new Set([
   1025, 1026, 1027,
 ]);
 
+export function getSidedBlockBudget(minutes) {
+  return Math.floor(minutes * 3 / 10);
+}
+
+export function getSidedBlockCount(exercise) {
+  return exercise.sequenceBlocks.some(block => (block.sideCue ?? "None") !== "None")
+    ? exercise.sequenceBlocks.length : 0;
+}
+
+// Each entry holds the most Light work possible at an exact length and side budget.
+function getSequenceFillTable(blocks, sidedBudget, costs) {
+  const options = [...new Map(costs.map(cost =>
+    [JSON.stringify([cost.cost, cost.sidedCost, cost.lightCost]), cost])).values()];
+  const best = Array.from({ length: blocks + 1 }, () => Array(sidedBudget + 1).fill(0));
+  for (let length = 1; length <= blocks; length++) {
+    for (let budget = 0; budget <= sidedBudget; budget++) {
+      let value = -1;
+      for (const { cost, sidedCost, lightCost } of options) {
+        if (cost > length || sidedCost > budget) continue;
+        const previous = best[length - cost][budget - sidedCost];
+        if (previous >= 0) value = Math.max(value, previous + lightCost);
+      }
+      best[length][budget] = value;
+    }
+  }
+  return best;
+}
+
+function getScheduledSidedBlockCount(placements, setCounts = new Map()) {
+  return placements.reduce((sum, p) => sum + getSidedBlockCount(p.root) * (setCounts.get(p.anchor.id) ?? 1), 0);
+}
+
 export function canUseSingleDirection(exercise) {
   return exercise.id !== SEATED_DOUBLE_LEG_CIRCLES_ID &&
     typeof exercise.directionSequence === "string" && exercise.directionSequence !== "None" &&
@@ -5185,7 +5267,7 @@ export class WorkoutSession {
     const savedSelectionKeys = new Set(Object.keys(this.state.selectedExerciseIds));
 
     this.state.activeCatalogRevision = CURRENT_CATALOG_REVISION;
-    this.state.activeCoverageAccountingVersion = 2;
+    this.state.activeCoverageAccountingVersion = SIDED_BUDGET_PLANNING_VERSION;
     this.state.activeSetupOrderVersion = CIRCUIT_ORDER_VERSION;
     this.updateSequenceCatalog(minutes);
     this.normalizeSlotPreferences();
@@ -5351,13 +5433,16 @@ export class WorkoutSession {
       this.state.activeSetCountsBySelectionGroupId = {...previous.activeSetCountsBySelectionGroupId};
       this.state.activeExtraSetSelectionGroupIds = [...previous.activeExtraSetSelectionGroupIds];
       this.state.activeSelectionGroupOrder = [];
+      const sidedBudget = this.getLineupSidedBlockBudget(locked,
+        new Map(Object.entries(previous.activeSetCountsBySelectionGroupId)));
       this.ensurePlannableWorkoutAvailability(this.state.activeWorkoutMinutes, this.state.activeWorkoutModifiers,
         groups, lockedExercises, locked.reduce((sum, p) => sum +
-          ((previous.activeSetCountsBySelectionGroupId[p.anchor.id] ?? 1) - 1) * p.root.sequenceBlocks.length, 0));
+          ((previous.activeSetCountsBySelectionGroupId[p.anchor.id] ?? 1) - 1) * p.root.sequenceBlocks.length, 0), sidedBudget);
       const lineup = this.chooseBestDistinctLineup(groups, this.state.activeWorkoutModifiers, {
         currentExerciseIds: lockedExercises,
         allowSavedSelectionException: lockedSelectionGroupIds !== null,
         modifierTransitionProtectedGroupIds: new Set(lockedExercises.keys()),
+        sidedBlockBudget: sidedBudget,
         reservedRepeatMinutes: locked.reduce((sum, p) => sum +
           ((previous.activeSetCountsBySelectionGroupId[p.anchor.id] ?? 1) - 1) * p.root.sequenceBlocks.length, 0),
       });
@@ -5396,12 +5481,14 @@ export class WorkoutSession {
     const placements = this.getSelectedSequencePlacements();
     const remaining = this.state.activeWorkoutMinutes - placements.reduce((n, p) => n + p.root.sequenceBlocks.length, 0);
     if (remaining <= 0 || groups.length >= 63) return false;
+    const sidedBudget = this.getActiveSidedBlockBudget() - getScheduledSidedBlockCount(placements);
     const usedMovements = new Set(placements.map(p => getSessionMovementId(p.root)));
     const eligibility = this.getFitnessEligibility();
     const excluded = this.getExcludedMovementIds();
     const declined = this.getDifficultyDeclinedMovementIds();
     const available = this.exercises.filter(root => root.sequenceBlocks.length > 0 &&
-      root.sequenceBlocks.length <= remaining && this.getSequenceRoot(root).id === root.id &&
+      root.sequenceBlocks.length <= remaining && getSidedBlockCount(root) <= sidedBudget &&
+      this.getSequenceRoot(root).id === root.id &&
       eligibility.get(root.id) && !usedMovements.has(getSessionMovementId(root)) &&
       !excluded.has(getSessionMovementId(root)) &&
       !declined.has(getSessionMovementId(root)) &&
@@ -5435,6 +5522,7 @@ export class WorkoutSession {
           lineup = this.chooseBestDistinctLineup([extraGroup], this.state.activeWorkoutModifiers, {
             carriedKeepRootIdsBySelectionGroupId: carriedKeeps,
             reservedRepeatMinutes: this.state.activeWorkoutMinutes - remaining,
+            sidedBlockBudget: sidedBudget,
             allowedExerciseIds: allowedRoots,
           });
           const extraRoot = this.exercisesById.get(lineup.get(extraGroup.id));
@@ -5735,6 +5823,7 @@ export class WorkoutSession {
     };
     try {
       this.state.activeWorkoutMinutes = minutes;
+      const sidedBudget = this.getLineupSidedBlockBudget(prefix, protectedSets);
       if (this.state.activeSetupOrderVersion === CIRCUIT_ORDER_VERSION)
         this.state.activeSetOrderPrefix = getSetOrderThroughRound(priorRounds, current);
       this.updateSequenceCatalog(minutes, new Set(prefix.map(p => p.root.id)));
@@ -5759,10 +5848,11 @@ export class WorkoutSession {
             currentExerciseIds: lockedExercises,
             allowSavedSelectionException: true,
             modifierTransitionProtectedGroupIds: protectedGroups,
+            sidedBlockBudget: sidedBudget,
             reservedRepeatMinutes: protectedCount - prefix.reduce((sum, p) => sum + p.root.sequenceBlocks.length, 0),
           });
           const resolved = this.resolveEligibleLineup(groups, this.state.activeWorkoutModifiers,
-            protectedGroups, protectedCount - prefix.reduce((sum, p) => sum + p.root.sequenceBlocks.length, 0), plan);
+            protectedGroups, protectedCount - prefix.reduce((sum, p) => sum + p.root.sequenceBlocks.length, 0), plan, sidedBudget);
           groups = resolved.groups;
           const lineup = resolved.lineup;
           this.applyResolvedSelectionGroups(groups, protectedGroups);
@@ -5913,6 +6003,7 @@ export class WorkoutSession {
     ])];
     let currentSelectionGroupAvailable = selectionGroups.some((group) =>
       group.id === getSelectionKey(currentRound));
+    const sidedBudget = this.getLineupSidedBlockBudget(lockedPlacements, lockedSetCountsBySelectionGroupId);
     const chooseReconfiguredLineup = (geometry) => {
       const plan = groups => this.chooseBestDistinctLineup(
       groups,
@@ -5925,16 +6016,17 @@ export class WorkoutSession {
           (lockedSetCountsBySelectionGroupId.get(p.anchor.id) - 1) * p.root.sequenceBlocks.length, 0),
         selectionGeometryOverride: geometry,
         preserveGeometryBlockLengths: false,
+        sidedBlockBudget: sidedBudget,
       },
     );
       if (geometry) {
         this.ensurePlannableWorkoutAvailability(this.state.activeWorkoutMinutes, modifiers, selectionGroups,
           lockedExerciseIdsByGroup, lockedPlacements.reduce((sum, p) =>
-            sum + ((lockedSetCountsBySelectionGroupId.get(p.anchor.id) ?? 1) - 1) * p.root.sequenceBlocks.length, 0));
+            sum + ((lockedSetCountsBySelectionGroupId.get(p.anchor.id) ?? 1) - 1) * p.root.sequenceBlocks.length, 0), sidedBudget);
         return plan(selectionGroups);
       }
       const resolved = this.resolveEligibleLineup(selectionGroups, modifiers, protectedBaseGroupIds,
-        lockedPlacements.reduce((sum, p) => sum + ((lockedSetCountsBySelectionGroupId.get(p.anchor.id) ?? 1) - 1) * p.root.sequenceBlocks.length, 0), plan);
+        lockedPlacements.reduce((sum, p) => sum + ((lockedSetCountsBySelectionGroupId.get(p.anchor.id) ?? 1) - 1) * p.root.sequenceBlocks.length, 0), plan, sidedBudget);
       selectionGroups = resolved.groups;
       return resolved.lineup;
     };
@@ -7014,7 +7106,7 @@ export class WorkoutSession {
     const original = this.state;
     const probe = typeof structuredClone === "function" ? structuredClone(original) : JSON.parse(JSON.stringify(original));
     probe.activeCatalogRevision = CURRENT_CATALOG_REVISION;
-    probe.activeCoverageAccountingVersion = 2;
+    probe.activeCoverageAccountingVersion = SIDED_BUDGET_PLANNING_VERSION;
     probe.activeWorkoutMinutes = minutes;
     probe.activeWorkoutModifiers = normalizeWorkoutModifiers(modifiers);
     probe.activeDurationSelectionGroupIds = null;
@@ -7047,12 +7139,13 @@ export class WorkoutSession {
 
   // Complete siblings may resolve an empty slot or an impossible atomic budget.
   // Preparation and explicit edits only; a cold reopen keeps its saved partition.
-  resolveEligibleLineup(initialGroups, modifiers, protectedGroupIds, reservedRepeatMinutes, plan) {
+  resolveEligibleLineup(initialGroups, modifiers, protectedGroupIds, reservedRepeatMinutes, plan,
+    sidedBlockBudget = this.getActiveSidedBlockBudget()) {
     const fitness = this.getFitnessEligibility();
     const protectedRoots = new Map([...protectedGroupIds].map(id =>
       [id, this.state.selectedExerciseIds[this.getSelectionStorageKey(id, modifiers)]]).filter(([, root]) => root !== undefined));
     const solve = groups => {
-      this.ensurePlannableWorkoutAvailability(this.state.activeWorkoutMinutes, modifiers, groups, protectedRoots, reservedRepeatMinutes);
+      this.ensurePlannableWorkoutAvailability(this.state.activeWorkoutMinutes, modifiers, groups, protectedRoots, reservedRepeatMinutes, sidedBlockBudget);
       return plan(groups);
     };
     const budget = this.state.activeWorkoutMinutes - reservedRepeatMinutes;
@@ -7060,6 +7153,11 @@ export class WorkoutSession {
       root.sequenceBlocks.length <= budget && this.getSequenceRoot(root).id === root.id &&
       fitness.get(root.id) && this.getSequenceExercises(root).every(member =>
         this.isCompatibleWithModifiers(member, modifiers)));
+    // A different partition cannot make an entirely sided workout fit this cap.
+    if (protectedGroupIds.size === 0 && sidedBlockBudget < budget &&
+        roots.length > 0 && roots.every(root => getSidedBlockCount(root) > 0))
+      throw new Error("No complete exercise lineup exists within the sided exercise limit.");
+
     const required = new Set(initialGroups.flatMap(group => group.canonicalGroups));
     const parents = [...ALL_GROUPS.values()].filter(group =>
       isSelectionGroupAvailable(group, modifiers, this.state.activeCatalogRevision))
@@ -7138,6 +7236,10 @@ export class WorkoutSession {
         ])
         .filter(([, exerciseId]) => exerciseId),
     );
+    const sidedBlockBudget = preserveCurrentSelections && activeGroups.length > 0
+      ? this.getLineupSidedBlockBudget(this.getSelectedSequencePlacements(),
+        new Map(Object.entries(this.state.activeSetCountsBySelectionGroupId)))
+      : this.getActiveSidedBlockBudget();
     const plan = groups => this.chooseBestDistinctLineup(
       groups,
       this.state.activeWorkoutModifiers,
@@ -7145,6 +7247,7 @@ export class WorkoutSession {
         currentExerciseIds,
         allowSavedSelectionException: preserveCurrentSelections,
         reservedRepeatMinutes: resolveEmptySlots ? 0 : this.state.activeUnfilledHardFloorBlocks,
+        sidedBlockBudget,
       },
     );
     let repairedLineup;
@@ -7340,6 +7443,7 @@ export class WorkoutSession {
       preserveSelectionGeometry = false,
       selectionGeometryOverride = null,
       preserveGeometryBlockLengths = true,
+      sidedBlockBudget = this.getActiveSidedBlockBudget(),
     } = {},
   ) {
     if (groups.length === 0) {
@@ -7380,7 +7484,8 @@ export class WorkoutSession {
     let candidates = [];
     for (const exercise of this.exercises) {
       if (exercise.sequenceBlocks.length === 0 ||
-          this.getSequenceRoot(exercise).id !== exercise.id || allowedExerciseIds && !allowedExerciseIds.has(exercise.id)) {
+          this.getSequenceRoot(exercise).id !== exercise.id || getSidedBlockCount(exercise) > sidedBlockBudget ||
+          allowedExerciseIds && !allowedExerciseIds.has(exercise.id)) {
         continue;
       }
       const allowedGroupIds = new Set(groups
@@ -7599,6 +7704,9 @@ export class WorkoutSession {
     const groupIndexById = new Map(groups.map((group, groupIndex) =>
       [group.id, groupIndex]));
     const atomicCandidates = [];
+    const addedPlacements = new Set();
+    const budget = this.state.activeWorkoutMinutes - reservedRepeatMinutes;
+    const shareCoverage = this.state.activeCoverageAccountingVersion > 0;
     for (let candidateIndex = 0;
       candidateIndex < candidates.length;
       candidateIndex += 1) {
@@ -7627,52 +7735,30 @@ export class WorkoutSession {
         }
       }
 
-      for (const placementGroups of placementOptions) {
-        if (candidate.sequenceBlocks.length > this.state.activeWorkoutMinutes - reservedRepeatMinutes) {
-          // Other selections can cover several groups. Check the total budget
-          // in the complete-lineup solver, not with a one-block-per-slot bound.
-          continue;
-        }
-        let coverageMask = 0n;
-        let placementAllowed = true;
-        for (const placementGroup of placementGroups) {
-          const groupIndex = groupIndexById.get(placementGroup.id);
-          if (groupIndex === undefined || !allowed[groupIndex][candidateIndex]) {
-            placementAllowed = false;
-            break;
-          }
-          coverageMask |= 1n << BigInt(groupIndex);
-        }
-        if (!placementAllowed) {
-          continue;
-        }
-        const preferenceSlot = [...placementGroups]
-          .sort((left, right) => left.order - right.order)[0];
-        const preferenceSlotIndex = groupIndexById.get(preferenceSlot.id);
-        const utilitiesByGroup = groups.map((evaluationGroup, groupIndex) =>
-          (coverageMask & (1n << BigInt(groupIndex))) !== 0n
-            ? (this.state.activeCoverageAccountingVersion > 0 && allowSavedSelectionException &&
-                currentExerciseIds.get(groups[groupIndex].id) === candidate.id) || groupIndex === preferenceSlotIndex
-              ? anchorUtilities[groupIndex][candidateIndex]
-              : baseUtilities[groupIndex][candidateIndex]
-            : 0n);
-        if (hasLightDayOpportunity(candidate, preferenceSlot)) {
-          for (let groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
-            if (groupIndex !== preferenceSlotIndex &&
-                (coverageMask & (1n << BigInt(groupIndex))) !== 0n) {
-              utilitiesByGroup[groupIndex] += lightDayOpportunityWeight;
-            }
-          }
-        }
-        atomicCandidates.push({
-          exerciseId: candidate.id,
-          movementId: getSessionMovementId(candidate),
-          coverageMask,
-          blockCount: candidate.sequenceBlocks.length,
-          utilitiesByGroup,
-          tieOrder: candidateIndex,
-        });
+      for (const placementGroups of placementOptions) addAtomicPlacement(candidateIndex, placementGroups);
+    }
+
+    function addAtomicPlacement(candidateIndex, placementGroups) {
+      const candidate = candidates[candidateIndex];
+      if (candidate.sequenceBlocks.length > budget) return;
+      const indexes = placementGroups.map(group => groupIndexById.get(group.id));
+      if (indexes.some(index => !allowed[index][candidateIndex])) return;
+      const coverageMask = indexes.reduce((mask, index) => mask | (1n << BigInt(index)), 0n);
+      const key = candidate.id + ":" + coverageMask;
+      if (addedPlacements.has(key)) return;
+      addedPlacements.add(key);
+      const anchor = placementGroups.reduce((first, group) => group.order < first.order ? group : first);
+      const utilitiesByGroup = Array(groups.length).fill(0n);
+      for (const index of indexes) {
+        const isAnchor = groups[index].id === anchor.id;
+        const includeSlotPreference = isAnchor || shareCoverage && allowSavedSelectionException &&
+          currentExerciseIds.get(groups[index].id) === candidate.id;
+        utilitiesByGroup[index] = includeSlotPreference ? anchorUtilities[index][candidateIndex] : baseUtilities[index][candidateIndex];
+        if (!isAnchor && hasLightDayOpportunity(candidate, anchor)) utilitiesByGroup[index] += lightDayOpportunityWeight;
       }
+      atomicCandidates.push({ exerciseId: candidate.id, movementId: getSessionMovementId(candidate),
+        coverageMask, blockCount: candidate.sequenceBlocks.length, sidedBlocks: getSidedBlockCount(candidate),
+        utilitiesByGroup, tieOrder: candidateIndex });
     }
 
     if (this.fitnessRatings.size > 0) {
@@ -7686,24 +7772,26 @@ export class WorkoutSession {
     let solution = solveAtomicSequenceLineup(
       groups.length,
       this.state.activeWorkoutMinutes - reservedRepeatMinutes,
-      atomicCandidates,
+      atomicCandidates, sidedBlockBudget,
     );
-    if (!solution && this.state.activeCoverageAccountingVersion > 0 && selectionGeometryOverride === null) {
+    const allowSidedChoices = this.state.activeCoverageAccountingVersion >= SIDED_BUDGET_PLANNING_VERSION &&
+      this.state.activeWorkoutMinutes <= 30 && selectionGeometry === null &&
+      this.state.activeWorkoutMinutes - reservedRepeatMinutes === groups.length &&
+      atomicCandidates.some(candidate => candidate.sidedBlocks > 0);
+    if ((!solution || allowSidedChoices) && this.state.activeCoverageAccountingVersion > 0 && selectionGeometryOverride === null) {
+      // Shared coverage can make room for both sides in a one-slot-per-minute plan.
       for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
         const candidate = candidates[candidateIndex];
         for (const option of getSequencePlacementOptions(candidate, this.exercisesById, groups, true)) {
-          const indexes = option.map(group => groupIndexById.get(group.id));
-          if (indexes.some(index => !allowed[index][candidateIndex])) continue;
-          const coverageMask = indexes.reduce((mask, index) => mask | (1n << BigInt(index)), 0n);
-          const utilitiesByGroup = groups.map((_, index) => indexes.includes(index) ? anchorUtilities[index][candidateIndex] : 0n);
-          atomicCandidates.push({ exerciseId: candidate.id, movementId: getSessionMovementId(candidate), coverageMask,
-            blockCount: candidate.sequenceBlocks.length, utilitiesByGroup, tieOrder: candidateIndex });
+          if (option.length > 1) addAtomicPlacement(candidateIndex, option);
         }
       }
-      solution = solveAtomicSequenceLineup(groups.length, this.state.activeWorkoutMinutes - reservedRepeatMinutes, atomicCandidates);
+      const shared = solveAtomicSequenceLineup(groups.length, this.state.activeWorkoutMinutes - reservedRepeatMinutes,
+        atomicCandidates, sidedBlockBudget, solution);
+      if (shared && (!solution || shared.utility > solution.utility)) solution = shared;
     }
     solution ??= solveAtomicSequenceLineupAllowingRepeatedMovements(
-      groups.length, this.state.activeWorkoutMinutes - reservedRepeatMinutes, atomicCandidates);
+      groups.length, this.state.activeWorkoutMinutes - reservedRepeatMinutes, atomicCandidates, sidedBlockBudget);
     if (!solution) {
       const movementCount = new Set(atomicCandidates.map((candidate) =>
         candidate.movementId)).size;
@@ -7901,7 +7989,19 @@ export class WorkoutSession {
     candidates.splice(0, candidates.length, ...ordered);
   }
 
-  ensurePlannableWorkoutAvailability(minutes, modifiers, actualGroups = null, protectedRoots = new Map(), reservedRepeatMinutes = 0) {
+  getActiveSidedBlockBudget() {
+    return this.state.activeCoverageAccountingVersion >= SIDED_BUDGET_PLANNING_VERSION
+      ? getSidedBlockBudget(this.state.activeWorkoutMinutes) : Infinity;
+  }
+
+  getLineupSidedBlockBudget(locked, setCounts) {
+    const base = getScheduledSidedBlockCount(locked);
+    const reserved = getScheduledSidedBlockCount(locked, setCounts) - base;
+    return Math.max(base, this.getActiveSidedBlockBudget() - reserved);
+  }
+
+  ensurePlannableWorkoutAvailability(minutes, modifiers, actualGroups = null, protectedRoots = new Map(), reservedRepeatMinutes = 0,
+    sidedBlockBudget = this.getActiveSidedBlockBudget()) {
     if (this.minimumMovementChoices <= 1) return;
     const zones = this.getFitnessSelectionZones();
     // Missing assessment can reduce variety without making a complete workout
@@ -7909,10 +8009,11 @@ export class WorkoutSession {
     const partiallyAssessed = this.fitnessRatings.trainingCharacteristics &&
       zones.some(zone => zone.length > 0) && zones.some(zone => zone.length === 0);
     this.ensureSelectableWorkoutVariety(minutes, modifiers, actualGroups, protectedRoots,
-      reservedRepeatMinutes, partiallyAssessed ? 1 : this.minimumMovementChoices);
+      reservedRepeatMinutes, partiallyAssessed ? 1 : this.minimumMovementChoices, sidedBlockBudget);
   }
 
-  ensureSelectableWorkoutVariety(minutes, modifiers, actualGroups = null, protectedRoots = new Map(), reservedRepeatMinutes = 0, requiredChoices = null) {
+  ensureSelectableWorkoutVariety(minutes, modifiers, actualGroups = null, protectedRoots = new Map(), reservedRepeatMinutes = 0,
+    requiredChoices = null, sidedBlockBudget = this.getActiveSidedBlockBudget()) {
     if (requiredChoices === null && this.minimumMovementChoices <= 1) return;
     const required = requiredChoices ?? this.minimumMovementChoices;
     const unavailable = required > 1 ? WORKOUT_VARIETY_UNAVAILABLE_MESSAGE :
@@ -7921,7 +8022,7 @@ export class WorkoutSession {
     const eligibility = this.getFitnessEligibility();
     const groups = actualGroups ?? getResolution(Math.min(minutes, 30)).groups.filter(group => isSelectionGroupAvailable(group, modifiers));
     const cacheable = protectedRoots.size === 0 && reservedRepeatMinutes === 0;
-    const key = JSON.stringify([required, minutes, modifiers, actualGroups === null, this.workoutCatalogKey,
+    const key = JSON.stringify([required, minutes, sidedBlockBudget, modifiers, actualGroups === null, this.workoutCatalogKey,
       [...eligibility].filter(([,allowed])=>allowed).map(([id])=>id).sort((a,b)=>a-b), groups.map(group=>group.id)]);
     if (cacheable && this.workoutVarietyCache.has(key)) {
       if (!this.workoutVarietyCache.get(key)) throw new Error(unavailable);
@@ -7940,6 +8041,7 @@ export class WorkoutSession {
         .reduce((value, [groupId]) => value | (1n << BigInt(indexes.get(groupId))), 0n);
       candidates.push({exerciseId:id, movementId:getSessionMovementId(root), coverageMask:mask,
         blockCount:[...roots].reduce((sum, rootId) => sum + byId.get(rootId).sequenceBlocks.length, 0),
+        sidedBlocks: [...roots].reduce((sum, rootId) => sum + getSidedBlockCount(byId.get(rootId)), 0),
         utilitiesByGroup:Array(groups.length).fill(0n), tieOrder:id});
     }
     for (const root of catalog.filter(exercise => exercise.sequenceBlocks?.length > 0 && !protectedFamilies.has(getSessionMovementId(exercise)))) {
@@ -7947,19 +8049,21 @@ export class WorkoutSession {
       if (!eligibility.get(root.id) || !members.length ||
           !members.every(member => this.isCompatibleWithModifiers(member, modifiers))) continue;
       const cost = getSequenceBlockCount(root, minutes);
+      const sidedBlocks = getSidedBlockCount(root);
+      if (sidedBlocks > sidedBlockBudget) continue;
       for (const option of getSequencePlacementOptions(root, byId, groups, true)) {
         if (option.some(group => protectedRoots.has(group.id) ||
             !this.isWorkoutSelectionCandidate(root, group, modifiers, groups))) continue;
         const mask = option.reduce((value, group) => value | (1n << BigInt(indexes.get(group.id))), 0n);
         candidates.push({exerciseId:root.id, movementId:getSessionMovementId(root), coverageMask:mask,
-          blockCount:cost, utilitiesByGroup:Array(groups.length).fill(0n), tieOrder:cost*10000+root.id});
+          blockCount:cost, sidedBlocks, utilitiesByGroup:Array(groups.length).fill(0n), tieOrder:cost*10000+root.id});
       }
     }
     const rawSupply = groups.every((_, index) => (validateMask & (1n << BigInt(index))) === 0n ||
       new Set(candidates.filter(candidate => (candidate.coverageMask & (1n << BigInt(index))) !== 0n)
         .map(candidate => candidate.movementId)).size >= required);
     const sufficient = groups.length > 0 && rawSupply && (validateMask === 0n || findWorkoutVarietyDeficiencies(groups.length,
-      minutes - reservedRepeatMinutes, candidates, solveAtomicSequenceLineup, required, validateMask).length === 0);
+      minutes - reservedRepeatMinutes, candidates, solveAtomicSequenceLineup, required, validateMask, sidedBlockBudget).length === 0);
     if (cacheable) {
       if (this.workoutVarietyCache.size >= 64) this.workoutVarietyCache.clear();
       this.workoutVarietyCache.set(key, sufficient);
@@ -8745,6 +8849,9 @@ export class WorkoutSession {
     const freeBlocks = minutes - placements.filter(other => other.anchor.id !== placement.anchor.id)
       .reduce((sum, other) => sum + other.root.sequenceBlocks.length * (protectedIds.has(other.anchor.id)
         ? this.state.activeSetCountsBySelectionGroupId[other.anchor.id] : 1), 0);
+    const sidedBudget = this.getLineupSidedBlockBudget(placements.filter(p => protectedIds.has(p.anchor.id)),
+      new Map(Object.entries(this.state.activeSetCountsBySelectionGroupId))) -
+      getScheduledSidedBlockCount(placements.filter(p => p.anchor.id !== placement.anchor.id));
     const scheduledPhaseByGroupId = this.getScheduledPhaseByGroupId();
     const phase = scheduledPhaseByGroupId.get(placement.anchor.id);
     const candidatesByCost = new Map();
@@ -8769,6 +8876,7 @@ export class WorkoutSession {
             allowedExerciseIds,
             selectionGeometryOverride: [placement],
             preserveGeometryBlockLengths: false,
+            sidedBlockBudget: sidedBudget,
           });
         } catch (error) {
           if (!error.message.includes("No complete exercise lineup exists")) throw error;
@@ -8910,33 +9018,38 @@ export class WorkoutSession {
       setCount: setCountsBySelectionGroupId.get(placement.anchor.id),
       kept: this.isSequenceKept(placement.anchor.id, placement.root),
     }));
-    const repeatableCosts = [...new Set(repeatableMetadata.map(({ cost }) => cost))];
-    // Fillability depends only on the available sequence lengths. Build the
-    // unbounded-knapsack table once instead of rebuilding it for every
-    // candidate in every added set.
-    const fillable = new Array(remainingMinutes + 1).fill(false);
-    fillable[0] = true;
-    for (let value = 1; value <= remainingMinutes; value += 1) {
-      fillable[value] = repeatableCosts.some((cost) =>
-        cost <= value && fillable[value - cost]);
+    const lockedSidedBlocks = getScheduledSidedBlockCount(
+      rankedPlacements.filter(p => lockedSelectionGroupIds.has(p.anchor.id)), setCountsBySelectionGroupId);
+    let remainingSidedBlocks = Math.max(this.getActiveSidedBlockBudget(), lockedSidedBlocks) -
+      getScheduledSidedBlockCount(rankedPlacements, setCountsBySelectionGroupId);
+    if (remainingSidedBlocks < 0)
+      throw new Error("The selected sequence lengths cannot fill the workout duration within the sided exercise limit.");
+
+    if (remainingMinutes === 0) return {
+      extraSetSelectionGroupIds: [...setCountsBySelectionGroupId].filter(([, count]) => count > 1).map(([id]) => id),
+      setCountsBySelectionGroupId,
+      unfilledBlocks: 0,
+    };
+
+    const sideBudgetBinds = remainingSidedBlocks < remainingMinutes &&
+      repeatableMetadata.some(({ placement }) => getSidedBlockCount(placement.root) > 0);
+    if (!sideBudgetBinds) remainingSidedBlocks = 0;
+    const maximizeLight = this.state.activeCoverageAccountingVersion > 0 &&
+      (this.state.activeWorkoutModifiers & WORKOUT_MODIFIERS.Light) !== 0;
+    for (const metadata of repeatableMetadata) {
+      metadata.sidedCost = sideBudgetBinds ? getSidedBlockCount(metadata.placement.root) : 0;
+      metadata.lightCost = maximizeLight && this.isDemandZeroSequence(metadata.placement.root) ? metadata.cost : 0;
     }
-    const unfilledBlocks = allowUnfilled ? remainingMinutes - fillable.lastIndexOf(true) : 0;
-    remainingMinutes -= unfilledBlocks;
+    const fillable = !maximizeLight && repeatableMetadata.some(({ cost, sidedCost }) => cost === 1 && sidedCost === 0)
+      ? null : getSequenceFillTable(remainingMinutes, remainingSidedBlocks, repeatableMetadata);
+    let unfilledBlocks = 0;
+    while (allowUnfilled && fillable && fillable[remainingMinutes][remainingSidedBlocks] < 0) {
+      remainingMinutes--;
+      unfilledBlocks++;
+    }
     const hasPhaseScoreAdjustments = Object.values(
       this.state.exerciseScoreAdjustmentsByPhase,
     ).some((adjustments) => Object.keys(adjustments).length > 0);
-    let lightBlocksByBudget = null;
-    if (this.state.activeCoverageAccountingVersion > 0 && (this.state.activeWorkoutModifiers & WORKOUT_MODIFIERS.Light) !== 0) {
-      lightBlocksByBudget = new Array(remainingMinutes + 1).fill(-1);
-      lightBlocksByBudget[0] = 0;
-      for (let value = 1; value <= remainingMinutes; value++) {
-        for (const { placement, cost } of repeatableMetadata) {
-          if (cost <= value && lightBlocksByBudget[value - cost] >= 0)
-            lightBlocksByBudget[value] = Math.max(lightBlocksByBudget[value],
-              lightBlocksByBudget[value - cost] + (this.isDemandZeroSequence(placement.root) ? cost : 0));
-        }
-      }
-    }
     const setCircuits = hasPhaseScoreAdjustments
       ? getSetCircuits(this.getScheduleOrderedPlacements(rankedPlacements), this.exercisesById,
         this.state.activeWorkoutModifiers, this.state.activeSetupOrderVersion)
@@ -8972,12 +9085,12 @@ export class WorkoutSession {
       let selectedLoad = null;
       let selectedRegionalLoad = null;
       for (const metadata of repeatableMetadata) {
-        const { placement, groupId, cost, setCount, kept } = metadata;
-        if (cost > remainingMinutes || !fillable[remainingMinutes - cost]) {
-          continue;
+        const { placement, groupId, cost, sidedCost, lightCost, setCount, kept } = metadata;
+        if (cost > remainingMinutes || sidedCost > remainingSidedBlocks) continue;
+        if (fillable) {
+          const lightAfterSet = fillable[remainingMinutes - cost][remainingSidedBlocks - sidedCost];
+          if (lightAfterSet < 0 || lightAfterSet + lightCost !== fillable[remainingMinutes][remainingSidedBlocks]) continue;
         }
-        if (lightBlocksByBudget && lightBlocksByBudget[remainingMinutes - cost] +
-            (this.isDemandZeroSequence(placement.root) ? cost : 0) !== lightBlocksByBudget[remainingMinutes]) continue;
         const acceptedDifficulty = !difficultyDeclined.has(getSessionMovementId(placement.root));
         const score = hasPhaseScoreAdjustments
           ? this.getPhaseScoreAdjustment(
@@ -9031,6 +9144,7 @@ export class WorkoutSession {
         selectedMetadata.setCount,
       );
       remainingMinutes -= selectedMetadata.cost;
+      remainingSidedBlocks -= selectedMetadata.sidedCost;
     }
 
     return {
@@ -9170,6 +9284,9 @@ export class WorkoutSession {
       const currentAllocationHasOneSetPerPlacement = [
         ...currentAllocation.setCountsBySelectionGroupId.values(),
       ].every((setCount) => setCount === 1);
+      const currentSidedBlocks = getScheduledSidedBlockCount(currentPlacements, currentAllocation.setCountsBySelectionGroupId);
+      const sidedBudget = Math.max(this.getActiveSidedBlockBudget(), getScheduledSidedBlockCount(
+        currentPlacements.filter(p => lockedSelectionGroupIds.has(p.anchor.id)), currentAllocation.setCountsBySelectionGroupId));
       const replacementAllocationByKey = new Map();
 
       for (const candidateMetadata of rebalanceCandidates) {
@@ -9264,6 +9381,11 @@ export class WorkoutSession {
               this.getSequenceExercises(removedPlacements[0].root).some((member) =>
                 member.muscularDemand === HARD_MUSCULAR_DEMAND);
           if (reusesCurrentAllocation) {
+            const candidateSetCount = removedPlacements.length === 1
+              ? currentAllocation.setCountsBySelectionGroupId.get(removedPlacements[0].anchor.id) ?? 1 : 1;
+            if (currentSidedBlocks - getScheduledSidedBlockCount(removedPlacements, currentAllocation.setCountsBySelectionGroupId) +
+                getSidedBlockCount(candidate) * candidateSetCount > sidedBudget) continue;
+
             const canonicalLoadDelta = new Map();
             for (const removed of removedPlacements) {
               const removedSetCount =
@@ -9278,11 +9400,6 @@ export class WorkoutSession {
                 );
               }
             }
-            const candidateSetCount = removedPlacements.length === 1
-              ? currentAllocation.setCountsBySelectionGroupId.get(
-                  removedPlacements[0].anchor.id,
-                ) ?? 1
-              : 1;
             for (const [muscle, load] of getSequenceLoad(candidate)) {
               canonicalLoadDelta.set(
                 muscle,
@@ -9615,6 +9732,7 @@ export class WorkoutSession {
       const allocation = this.chooseLongWorkoutAllocation(lockedSelectionGroupIds ?? undefined);
       this.applyLongWorkoutAllocation(allocation);
       const scheduledPhaseByGroupId = this.getScheduledPhaseByGroupId(allocation);
+      const locked = this.getSelectedSequencePlacements().filter(p => lockedSelectionGroupIds?.has(p.anchor.id));
       const nextLineup = this.chooseBestDistinctLineup(
         selectionGroups,
         this.state.activeWorkoutModifiers,
@@ -9623,10 +9741,9 @@ export class WorkoutSession {
             new Map([...currentLineup].filter(([id]) => protectedGroups.has(id))),
           allowSavedSelectionException: lockedSelectionGroupIds !== null,
           modifierTransitionProtectedGroupIds: protectedGroups,
-          reservedRepeatMinutes: this.getSelectedSequencePlacements()
-            .filter(p => lockedSelectionGroupIds?.has(p.anchor.id))
-            .reduce((sum, p) => sum + ((this.state.activeSetCountsBySelectionGroupId[p.anchor.id] ?? 1) - 1) *
-              p.root.sequenceBlocks.length, 0),
+          reservedRepeatMinutes: locked.reduce((sum, p) => sum +
+            ((this.state.activeSetCountsBySelectionGroupId[p.anchor.id] ?? 1) - 1) * p.root.sequenceBlocks.length, 0),
+          sidedBlockBudget: this.getLineupSidedBlockBudget(locked, allocation.setCountsBySelectionGroupId),
           scheduledPhaseByGroupId,
           preserveSelectionGeometry: this.state.activeCoverageAccountingVersion >= 2 &&
             this.state.activeWorkoutSession === null && this.state.activeDurationSelectionGroupIds !== null,

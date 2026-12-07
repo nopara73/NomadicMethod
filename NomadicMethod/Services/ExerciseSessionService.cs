@@ -453,7 +453,7 @@ public sealed partial class ExerciseSessionService
         string[]? preparedGroupIds = PreflightPreparedGroups(state, minutes, modifiers);
 
         state.ActiveCatalogRevision = CatalogMigrationRules.CurrentCatalogRevision;
-        state.ActiveCoverageAccountingVersion = 2;
+        state.ActiveCoverageAccountingVersion = WorkoutSequencePolicy.SidedBudgetPlanningVersion;
         state.ActiveSetupOrderVersion = WorkoutSchedulePolicy.CircuitOrderVersion;
         UpdateSequenceCatalog(state, minutes);
 
@@ -696,6 +696,7 @@ public sealed partial class ExerciseSessionService
         bool currentSelectionGroupAvailable = selectionGroups.Any(group =>
             group.Id == currentRound.SelectionKey);
 
+        int sidedBudget = GetLineupSidedBlockBudget(state, lockedPlacements, lockedSetCountsBySelectionGroupId);
         IReadOnlyDictionary<string, int> ChooseReconfiguredLineup(SelectedSequencePlacement[]? geometry)
         {
             IReadOnlyDictionary<string, int> Plan(WorkoutGroup[] groups) => ChooseBestDistinctLineup(
@@ -708,17 +709,18 @@ public sealed partial class ExerciseSessionService
                 reservedRepeatMinutes: lockedPlacements.Sum(p =>
                     (lockedSetCountsBySelectionGroupId[p.Anchor.Id] - 1) * p.Root.SequenceBlocks.Length),
                 selectionGeometryOverride: geometry,
-                preserveGeometryBlockLengths: false);
+                preserveGeometryBlockLengths: false,
+                sidedBlockBudget: sidedBudget);
             if (geometry is not null)
             {
                 EnsurePlannableWorkoutAvailability(state, state.ActiveWorkoutMinutes, modifiers, selectionGroups,
                     lockedExerciseIdsByGroup, lockedPlacements.Sum(p =>
-                        (lockedSetCountsBySelectionGroupId[p.Anchor.Id] - 1) * p.Root.SequenceBlocks.Length));
+                        (lockedSetCountsBySelectionGroupId[p.Anchor.Id] - 1) * p.Root.SequenceBlocks.Length), sidedBudget);
                 return Plan(selectionGroups);
             }
             return ResolveEligibleLineup(state, selectionGroups, modifiers, protectedBaseGroupIds,
                 lockedPlacements.Sum(p => (lockedSetCountsBySelectionGroupId[p.Anchor.Id] - 1) * p.Root.SequenceBlocks.Length),
-                Plan, out selectionGroups);
+                Plan, out selectionGroups, sidedBudget);
         }
         IReadOnlyDictionary<string, int> replannedLineup;
         bool canRetainPartition = state.ActiveCoverageAccountingVersion >= 2 &&
@@ -1910,13 +1912,15 @@ public sealed partial class ExerciseSessionService
         IReadOnlySet<int>? allowedExerciseIds = null,
         bool preserveSelectionGeometry = false,
         SelectedSequencePlacement[]? selectionGeometryOverride = null,
-        bool preserveGeometryBlockLengths = true)
+        bool preserveGeometryBlockLengths = true,
+        int? sidedBlockBudget = null)
     {
         if (groups.Count == 0)
         {
             return new Dictionary<string, int>(StringComparer.Ordinal);
         }
 
+        int sidedBudget = sidedBlockBudget ?? GetSidedBlockBudget(state);
         currentExerciseIds ??= new Dictionary<string, int>(StringComparer.Ordinal);
         carriedKeepRootIdsBySelectionGroupId ??=
             new Dictionary<string, HashSet<int>>(StringComparer.Ordinal);
@@ -1973,6 +1977,7 @@ public sealed partial class ExerciseSessionService
         foreach (Exercise exercise in _exercises.Where(exercise =>
                      exercise.SequenceBlocks.Length > 0 &&
                      GetSequenceRoot(exercise).Id == exercise.Id &&
+                     WorkoutSequencePolicy.GetSidedBlockCount(exercise) <= sidedBudget &&
                      (allowedExerciseIds is null || allowedExerciseIds.Contains(exercise.Id))))
         {
             _planningCancellationToken.ThrowIfCancellationRequested();
@@ -2238,6 +2243,9 @@ public sealed partial class ExerciseSessionService
         }
 
         var atomicCandidates = new List<AtomicSequenceCandidate>();
+        var addedPlacements = new HashSet<(int ExerciseId, ulong CoverageMask)>();
+        var groupIndexes = groups.Select((group, index) => (group.Id, index))
+            .ToDictionary(entry => entry.Id, entry => entry.index, StringComparer.Ordinal);
         for (int candidateIndex = 0;
              candidateIndex < candidates.Count;
              candidateIndex++)
@@ -2277,77 +2285,29 @@ public sealed partial class ExerciseSessionService
             }
 
             foreach (WorkoutGroup[] placementGroups in placementOptions)
-            {
-                if (candidate.SequenceBlocks.Length > state.ActiveWorkoutMinutes - reservedRepeatMinutes)
-                {
-                    // Other selections may cover several remaining groups;
-                    // the complete-lineup solver owns the total block budget.
-                    continue;
-                }
-                ulong coverageMask = 0;
-                bool placementAllowed = true;
-                foreach (WorkoutGroup placementGroup in placementGroups)
-                {
-                    int groupIndex = groups
-                        .Select((group, index) => (group, index))
-                        .Single(entry => entry.group.Id == placementGroup.Id)
-                        .index;
-                    if (!allowed[groupIndex, candidateIndex])
-                    {
-                        placementAllowed = false;
-                        break;
-                    }
-                    coverageMask |= 1UL << groupIndex;
-                }
-                if (!placementAllowed)
-                {
-                    continue;
-                }
+                AddAtomicPlacement(candidateIndex, placementGroups);
+        }
 
-                WorkoutGroup preferenceSlot = placementGroups
-                    .OrderBy(group => group.Order)
-                    .First();
-                int preferenceSlotIndex = groups
-                    .Select((group, index) => (group, index))
-                    .Single(entry => entry.group.Id == preferenceSlot.Id)
-                    .index;
-                var utilitiesByGroup = new BigInteger[groups.Count];
-                for (int groupIndex = 0; groupIndex < groups.Count; groupIndex++)
-                {
-                    if ((coverageMask & (1UL << groupIndex)) != 0)
-                    {
-                        utilitiesByGroup[groupIndex] = (state.ActiveCoverageAccountingVersion > 0 &&
-                                allowSavedSelectionException && currentExerciseIds.GetValueOrDefault(groups[groupIndex].Id) == candidate.Id) ||
-                            groupIndex == preferenceSlotIndex
-                            ? anchorUtilities[groupIndex, candidateIndex]
-                            : baseUtilities[groupIndex, candidateIndex];
-                    }
-                }
-                if (HasLightDayOpportunity(candidate, preferenceSlot))
-                {
-                    // Reward every slot covered by an all-demand-zero atomic
-                    // sequence. Counting only its anchor could tie it with one
-                    // easy singleton plus non-easy work in the other slots.
-                    for (int groupIndex = 0;
-                         groupIndex < groups.Count;
-                         groupIndex++)
-                    {
-                        if (groupIndex != preferenceSlotIndex &&
-                            (coverageMask & (1UL << groupIndex)) != 0)
-                        {
-                            utilitiesByGroup[groupIndex] +=
-                                lightDayOpportunityWeight;
-                        }
-                    }
-                }
-                atomicCandidates.Add(new AtomicSequenceCandidate(
-                    candidate.Id,
-                    WorkoutModifierPolicy.GetSessionMovementId(candidate),
-                    coverageMask,
-                    candidate.SequenceBlocks.Length,
-                    utilitiesByGroup,
-                    candidateIndex));
+        void AddAtomicPlacement(int candidateIndex, WorkoutGroup[] placementGroups)
+        {
+            Exercise candidate = candidates[candidateIndex];
+            if (candidate.SequenceBlocks.Length > state.ActiveWorkoutMinutes - reservedRepeatMinutes) return;
+            int[] indexes = placementGroups.Select(g => groupIndexes[g.Id]).ToArray();
+            if (indexes.Any(index => !allowed[index, candidateIndex])) return;
+            ulong coverageMask = indexes.Aggregate(0UL, (mask, index) => mask | 1UL << index);
+            if (!addedPlacements.Add((candidate.Id, coverageMask))) return;
+            WorkoutGroup anchor = placementGroups.MinBy(g => g.Order)!;
+            var utilities = new BigInteger[groups.Count];
+            foreach (int index in indexes)
+            {
+                bool isAnchor = groups[index].Id == anchor.Id;
+                bool includeSlotPreference = isAnchor || state.ActiveCoverageAccountingVersion > 0 &&
+                    allowSavedSelectionException && currentExerciseIds.GetValueOrDefault(groups[index].Id) == candidate.Id;
+                utilities[index] = includeSlotPreference ? anchorUtilities[index, candidateIndex] : baseUtilities[index, candidateIndex];
+                if (!isAnchor && HasLightDayOpportunity(candidate, anchor)) utilities[index] += lightDayOpportunityWeight;
             }
+            atomicCandidates.Add(new(candidate.Id, WorkoutModifierPolicy.GetSessionMovementId(candidate), coverageMask,
+                candidate.SequenceBlocks.Length, utilities, candidateIndex, WorkoutSequencePolicy.GetSidedBlockCount(candidate)));
         }
 
         if (_fitnessRatings.Count > 0)
@@ -2364,28 +2324,28 @@ public sealed partial class ExerciseSessionService
         AtomicSequenceLineup? solution = AtomicSequenceLineupSolver.Solve(
             groups.Count,
             state.ActiveWorkoutMinutes - reservedRepeatMinutes,
-            atomicCandidates, _planningCancellationToken);
-        if (solution is null && state.ActiveCoverageAccountingVersion > 0 && selectionGeometryOverride is null)
+            atomicCandidates, _planningCancellationToken, sidedBudget);
+        bool allowSidedChoices = state.ActiveCoverageAccountingVersion >= WorkoutSequencePolicy.SidedBudgetPlanningVersion &&
+            state.ActiveWorkoutMinutes <= 30 && selectionGeometry is null &&
+            state.ActiveWorkoutMinutes - reservedRepeatMinutes == groups.Count &&
+            atomicCandidates.Any(candidate => candidate.SidedBlocks > 0);
+        if ((solution is null || allowSidedChoices) && state.ActiveCoverageAccountingVersion > 0 && selectionGeometryOverride is null)
         {
-            // Shared coverage can make a complete sequence fit when separate
-            // per-slot selections cannot. Only invoke this larger search when
-            // the ordinary feasible-lineup seed is unavailable.
+            // Credit genuine shared coverage so one slot per minute does not
+            // prevent a full side pair from competing with one-block exercises.
             for (int candidateIndex = 0; candidateIndex < candidates.Count; candidateIndex++)
             {
                 Exercise candidate = candidates[candidateIndex];
                 foreach (WorkoutGroup[] option in WorkoutSequencePolicy.GetPlacementOptions(candidate, _exercisesById, groups, includeSharedCoverage: true))
-                {
-                    var indexes = option.Select(g => groups.Select((item, index) => (item, index)).Single(e => e.item.Id == g.Id).index).ToArray();
-                    if (indexes.Any(index => !allowed[index, candidateIndex])) continue;
-                    ulong mask = indexes.Aggregate(0UL, (value, index) => value | 1UL << index);
-                    var utilities = Enumerable.Range(0, groups.Count).Select(index => indexes.Contains(index) ? anchorUtilities[index, candidateIndex] : BigInteger.Zero).ToArray();
-                    atomicCandidates.Add(new(candidate.Id, WorkoutModifierPolicy.GetSessionMovementId(candidate), mask, candidate.SequenceBlocks.Length, utilities, candidateIndex));
-                }
+                    if (option.Length > 1) AddAtomicPlacement(candidateIndex, option);
             }
-            solution = AtomicSequenceLineupSolver.Solve(groups.Count, state.ActiveWorkoutMinutes - reservedRepeatMinutes, atomicCandidates, _planningCancellationToken);
+            AtomicSequenceLineup? shared = AtomicSequenceLineupSolver.Solve(groups.Count,
+                state.ActiveWorkoutMinutes - reservedRepeatMinutes, atomicCandidates, _planningCancellationToken, sidedBudget,
+                sharedCoverageBaseline: solution);
+            if (shared is not null && (solution is null || shared.Utility > solution.Utility)) solution = shared;
         }
         solution ??= AtomicSequenceLineupSolver.SolveAllowingRepeatedMovements(
-            groups.Count, state.ActiveWorkoutMinutes - reservedRepeatMinutes, atomicCandidates, _planningCancellationToken);
+            groups.Count, state.ActiveWorkoutMinutes - reservedRepeatMinutes, atomicCandidates, _planningCancellationToken, sidedBudget);
         if (solution is null)
         {
             int movementCount = atomicCandidates
@@ -2489,10 +2449,19 @@ public sealed partial class ExerciseSessionService
                 entry => entry.Id,
                 entry => entry.ExerciseId,
                 StringComparer.Ordinal);
+        int sidedBudget = GetSidedBlockBudget(state);
+        if (preserveCurrentSelections && activeRounds.Count > 0 && sidedBudget != int.MaxValue)
+        {
+            // Reopening can encounter a protected prefix that exceeded the cap
+            // after a duration edit. Keep the saved complete selections.
+            sidedBudget = GetLineupSidedBlockBudget(state, GetSelectedSequencePlacements(state),
+                state.ActiveSetCountsBySelectionGroupId);
+        }
         IReadOnlyDictionary<string, int> Plan(WorkoutGroup[] groups) => ChooseBestDistinctLineup(
             state, groups, state.ActiveWorkoutModifiers, currentExerciseIds: currentExerciseIds,
             allowSavedSelectionException: preserveCurrentSelections,
-            reservedRepeatMinutes: resolveEmptySlots ? 0 : state.ActiveUnfilledHardFloorBlocks);
+            reservedRepeatMinutes: resolveEmptySlots ? 0 : state.ActiveUnfilledHardFloorBlocks,
+            sidedBlockBudget: sidedBudget);
         IReadOnlyDictionary<string, int> repairedLineup = resolveEmptySlots
             ? ResolveEligibleLineup(state, selectionGroups, state.ActiveWorkoutModifiers,
                 new HashSet<string>(StringComparer.Ordinal), 0, Plan, out selectionGroups)
@@ -5755,35 +5724,34 @@ public sealed partial class ExerciseSessionService
             .Where(placement => !lockedSelectionGroupIds.Contains(
                 placement.Anchor.Id) && singleSetSelectionIds?.Contains(placement.Anchor.Id) != true)
             .ToArray();
-        int[] repeatableCosts = repeatablePlacements
-            .Select(placement => blockCostByGroup[placement.Anchor.Id])
-            .Distinct()
-            .ToArray();
-        // Fillability depends only on the available sequence lengths. Build
-        // this unbounded-knapsack table once rather than once per candidate
-        // during every additional-set choice.
-        var fillable = new bool[remainingMinutes + 1];
-        fillable[0] = true;
-        for (int value = 1; value <= remainingMinutes; value++)
+        int lockedSidedBlocks = GetScheduledSidedBlockCount(
+            rankedPlacements.Where(p => lockedSelectionGroupIds.Contains(p.Anchor.Id)), setCounts);
+        int remainingSidedBlocks = Math.Max(GetSidedBlockBudget(state), lockedSidedBlocks) -
+            GetScheduledSidedBlockCount(rankedPlacements, setCounts);
+        if (remainingSidedBlocks < 0)
+            throw new InvalidOperationException("The selected sequence lengths cannot fill the workout duration within the sided exercise limit.");
+
+        if (remainingMinutes == 0)
+            return new LongWorkoutAllocation(setCounts.Where(entry => entry.Value > 1)
+                .Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal), setCounts, 0);
+
+        bool sideBudgetBinds = remainingSidedBlocks < remainingMinutes &&
+            repeatablePlacements.Any(p => WorkoutSequencePolicy.GetSidedBlockCount(p.Root) > 0);
+        if (!sideBudgetBinds) remainingSidedBlocks = 0;
+        bool maximizeLight = state.ActiveCoverageAccountingVersion > 0 &&
+            state.ActiveWorkoutModifiers.HasFlag(WorkoutModifiers.Light);
+        var costs = repeatablePlacements.ToDictionary(p => p.Anchor.Id,
+            p => (Blocks: blockCostByGroup[p.Anchor.Id],
+                SidedBlocks: sideBudgetBinds ? WorkoutSequencePolicy.GetSidedBlockCount(p.Root) : 0,
+                LightBlocks: maximizeLight && IsDemandZeroSequence(p.Root) ? blockCostByGroup[p.Anchor.Id] : 0),
+            StringComparer.Ordinal);
+        var fillable = costs.Values.Contains((1, 0, 0)) && !maximizeLight ? null :
+            WorkoutSequencePolicy.GetSequenceFillTable(remainingMinutes, remainingSidedBlocks, costs.Values);
+        int unfilledBlocks = 0;
+        while (allowUnfilled && fillable is not null && fillable[remainingMinutes, remainingSidedBlocks] < 0)
         {
-            fillable[value] = repeatableCosts.Any(cost =>
-                cost <= value && fillable[value - cost]);
-        }
-        int unfilledBlocks = allowUnfilled ? remainingMinutes - Array.LastIndexOf(fillable, true) : 0;
-        remainingMinutes -= unfilledBlocks;
-        int[]? lightBlocksByBudget = null;
-        if (state.ActiveCoverageAccountingVersion > 0 && state.ActiveWorkoutModifiers.HasFlag(WorkoutModifiers.Light))
-        {
-            lightBlocksByBudget = Enumerable.Repeat(-1, remainingMinutes + 1).ToArray();
-            lightBlocksByBudget[0] = 0;
-            for (int value = 1; value <= remainingMinutes; value++)
-                foreach (SelectedSequencePlacement placement in repeatablePlacements)
-                {
-                    int cost = blockCostByGroup[placement.Anchor.Id];
-                    if (cost <= value && lightBlocksByBudget[value - cost] >= 0)
-                        lightBlocksByBudget[value] = Math.Max(lightBlocksByBudget[value],
-                            lightBlocksByBudget[value - cost] + (IsDemandZeroSequence(placement.Root) ? cost : 0));
-                }
+            remainingMinutes--;
+            unfilledBlocks++;
         }
         bool hasPhaseScoreAdjustments = state.ExerciseScoreAdjustmentsByPhase
             .Values
@@ -5827,16 +5795,14 @@ public sealed partial class ExerciseSessionService
             foreach (SelectedSequencePlacement placement in repeatablePlacements)
             {
                 string groupId = placement.Anchor.Id;
-                int cost = blockCostByGroup[groupId];
-                if (cost > remainingMinutes ||
-                    !fillable[remainingMinutes - cost])
+                var (cost, sidedCost, lightCost) = costs[groupId];
+                if (cost > remainingMinutes || sidedCost > remainingSidedBlocks) continue;
+                if (fillable is not null)
                 {
-                    continue;
+                    int lightAfterSet = fillable[remainingMinutes - cost, remainingSidedBlocks - sidedCost];
+                    if (lightAfterSet < 0 || lightAfterSet + lightCost != fillable[remainingMinutes, remainingSidedBlocks])
+                        continue;
                 }
-
-                if (lightBlocksByBudget is not null &&
-                    lightBlocksByBudget[remainingMinutes - cost] + (IsDemandZeroSequence(placement.Root) ? cost : 0) !=
-                        lightBlocksByBudget[remainingMinutes]) continue;
                 var rank = (
                     AcceptedDifficulty: !difficultyDeclined.Contains(
                         WorkoutModifierPolicy.GetSessionMovementId(placement.Root)),
@@ -5892,7 +5858,8 @@ public sealed partial class ExerciseSessionService
             for (int r = 0; r < scheduledRegionalLoad.Length; r++)
                 for (int g = 0; g < scheduledRegionalLoad[r].Length; g++)
                     scheduledRegionalLoad[r][g] += selectedRegionalLoad![r][g];
-            remainingMinutes -= blockCostByGroup[selectedPlacement.Anchor.Id];
+            remainingMinutes -= costs[selectedPlacement.Anchor.Id].Blocks;
+            remainingSidedBlocks -= costs[selectedPlacement.Anchor.Id].SidedBlocks;
         }
 
         HashSet<string> extraSetGroups = setCounts
@@ -5901,6 +5868,10 @@ public sealed partial class ExerciseSessionService
             .ToHashSet(StringComparer.Ordinal);
         return new LongWorkoutAllocation(extraSetGroups, setCounts, unfilledBlocks);
     }
+
+    private static int GetScheduledSidedBlockCount(IEnumerable<SelectedSequencePlacement> placements,
+        IReadOnlyDictionary<string, int> setCounts) =>
+        placements.Sum(p => WorkoutSequencePolicy.GetSidedBlockCount(p.Root) * setCounts.GetValueOrDefault(p.Anchor.Id, 1));
 
     private (IReadOnlyDictionary<CanonicalMuscleGroup, int> Canonical, int[][] Regional) GetSequenceMuscleLoad(Exercise root)
     {
@@ -6090,6 +6061,9 @@ public sealed partial class ExerciseSessionService
                 .SetCountsBySelectionGroupId
                 .Values
                 .All(setCount => setCount == 1);
+            int currentSidedBlocks = GetScheduledSidedBlockCount(currentPlacements, currentAllocation.SetCountsBySelectionGroupId);
+            int sidedBudget = Math.Max(GetSidedBlockBudget(state), GetScheduledSidedBlockCount(
+                currentPlacements.Where(p => lockedSelectionGroupIds.Contains(p.Anchor.Id)), currentAllocation.SetCountsBySelectionGroupId));
             var replacementAllocationByKey =
                 new Dictionary<string, LongWorkoutAllocation?>(
                     StringComparer.Ordinal);
@@ -6209,6 +6183,12 @@ public sealed partial class ExerciseSessionService
                                 WorkoutRecoveryPolicy.IsHardExercise);
                     if (reusesCurrentAllocation)
                     {
+                        int candidateSetCount = removedPlacements.Length == 1
+                            ? currentAllocation.SetCountsBySelectionGroupId.GetValueOrDefault(removedPlacements[0].Anchor.Id, 1)
+                            : 1;
+                        if (currentSidedBlocks - GetScheduledSidedBlockCount(removedPlacements, currentAllocation.SetCountsBySelectionGroupId) +
+                            WorkoutSequencePolicy.GetSidedBlockCount(candidate) * candidateSetCount > sidedBudget) continue;
+
                         var candidateCanonicalLoad =
                             new Dictionary<CanonicalMuscleGroup, int>(
                                 currentCanonicalLoad);
@@ -6226,12 +6206,6 @@ public sealed partial class ExerciseSessionService
                                         muscle) - load * removedSetCount;
                             }
                         }
-                        int candidateSetCount = removedPlacements.Length == 1
-                            ? currentAllocation.SetCountsBySelectionGroupId
-                                .GetValueOrDefault(
-                                    removedPlacements[0].Anchor.Id,
-                                    1)
-                            : 1;
                         foreach ((CanonicalMuscleGroup muscle, int load) in
                                  GetSequenceLoad(candidate))
                         {
@@ -6562,6 +6536,7 @@ public sealed partial class ExerciseSessionService
             IsDemandZeroSequence(root),
             anchor.Id,
             root.SequenceBlocks.Length,
+            WorkoutSequencePolicy.GetSidedBlockCount(root),
             sequenceExercises.Any(WorkoutRecoveryPolicy.IsHardExercise),
             IsSequenceKept(state, anchor.Id, root),
             difficultyDeclinedMovements.Contains(WorkoutModifierPolicy.GetSessionMovementId(root)),
@@ -6667,6 +6642,8 @@ public sealed partial class ExerciseSessionService
                 scheduledPhaseByGroupId = GetScheduledPhaseByGroupId(
                     state,
                     allocation);
+            var locked = GetSelectedSequencePlacements(state)
+                .Where(p => lockedSelectionGroupIds?.Contains(p.Anchor.Id) == true).ToArray();
             IReadOnlyDictionary<string, int> nextLineup =
                 ChooseBestDistinctLineup(
                     state,
@@ -6677,10 +6654,9 @@ public sealed partial class ExerciseSessionService
                             .ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal),
                     allowSavedSelectionException: lockedSelectionGroupIds is not null,
                     modifierTransitionProtectedGroupIds: protectedGroups,
-                    reservedRepeatMinutes: GetSelectedSequencePlacements(state)
-                        .Where(p => lockedSelectionGroupIds?.Contains(p.Anchor.Id) == true)
-                        .Sum(p => (state.ActiveSetCountsBySelectionGroupId.GetValueOrDefault(p.Anchor.Id, 1) - 1) *
-                            p.Root.SequenceBlocks.Length),
+                    reservedRepeatMinutes: locked.Sum(p => (state.ActiveSetCountsBySelectionGroupId.GetValueOrDefault(p.Anchor.Id, 1) - 1) *
+                        p.Root.SequenceBlocks.Length),
+                    sidedBlockBudget: GetLineupSidedBlockBudget(state, locked, state.ActiveSetCountsBySelectionGroupId),
                     scheduledPhaseByGroupId: scheduledPhaseByGroupId,
                     preserveSelectionGeometry: state.ActiveCoverageAccountingVersion >= 2 &&
                         state.ActiveWorkoutSession is null && state.ActiveDurationSelectionGroupIds is not null);

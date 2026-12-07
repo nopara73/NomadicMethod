@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { WorkoutSession, createDefaultState, getWorkoutCatalog, getSequenceBlockCount,
+import { WorkoutSession, createDefaultState, getResolution, getWorkoutCatalog, getSequenceBlockCount,
   canUseSingleDirection, getWorkoutBlockAccent, getSessionMovementId, WORKOUT_MODIFIERS as M } from "../workout.js";
 
 const catalog = JSON.parse(readFileSync(new URL("../../NomadicMethod/Assets/exercises.json", import.meta.url), "utf8"));
@@ -62,6 +62,8 @@ for (const c of cases) {
     assert.equal(oldExercise.sequenceBlocks.length, 1);
     const state = createDefaultState();
     state.scores[c.id] = 100000;
+    const targetSlot = getResolution(30).groups.find(group => group.canonicalGroups.includes(oldExercise.primaryCanonicalGroup));
+    state.keptExerciseRootIdsBySelectionGroupId[targetSlot.id] = [c.id];
     const old = new WorkoutSession(previousCatalog, state, () => 0.4, () => now);
     old.initialize();
     old.startWorkout(30, M.Floor | M.Elevation | M.UpperBodyClothing);

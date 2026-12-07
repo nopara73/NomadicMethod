@@ -70,12 +70,15 @@ remaining time according to the expansion rules below.
 Every new workout keeps the complete anatomical partition for its duration.
 Rejecting exercises changes movement choices, not the muscle-group structure.
 Below 30 minutes, a non-sided multidirectional movement may use its first reviewed
-direction as one complete 45-second block. Left/right sequences still require
-both sides and enough space in the workout; their sides are never split. At 30 minutes and above, directional
-movements retain both directions. Combined sequences may fill different groups
-when each block has a genuine primary target in its own group. Saved unfinished
-workouts keep their original plans, and duration edits preserve every completed
-selection and the complete current selection.
+direction as one complete 45-second block. At 30 minutes and above, directional
+movements retain both directions. Exercises that require separate side or stance
+blocks can use up to 30% of a new workout's blocks, rounded down. All blocks in
+the selected sequence and any repeated sets count toward the limit. A reviewed
+movement may cover multiple anatomical slots when it qualifies for each, leaving
+room for a full side sequence in a shorter workout. Saved unfinished workouts
+keep their original plans. If shortening a workout leaves its completed and
+current selections above the new limit, those selections stay intact and the
+remaining time uses exercises without separate side blocks.
 
 ### An exercise must genuinely train its target
 

@@ -49,7 +49,7 @@ public sealed class WorkoutVarietyPlanningTests
         var restored = new ExerciseSessionService(catalog, new Random(123),
             () => DateTimeOffset.Parse("2026-11-07T01:00:00Z"));
         restored.Initialize(saved);
-        Assert.Equal(2, saved.ActiveCoverageAccountingVersion);
+        Assert.Equal(WorkoutSequencePolicy.SidedBudgetPlanningVersion, saved.ActiveCoverageAccountingVersion);
         Assert.Equal(rounds, JsonSerializer.Serialize(restored.GetActiveGroups(saved)));
         Assert.Equal(history, JsonSerializer.Serialize(saved.ActiveWorkoutSession));
         Assert.Null(saved.PendingMovementGroupId);
@@ -73,6 +73,7 @@ public sealed class WorkoutVarietyPlanningTests
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
+    [InlineData(2)]
     public void OldAllocationVersionsAreNotUpgradedOnReopen(int version)
     {
         var (service, state, catalog) = Start(Cases()[1]);
@@ -137,6 +138,8 @@ public sealed class WorkoutVarietyPlanningTests
             {
                 int id = 1000 + index * 10 + copy;
                 int blocks = item.GetProperty(index == 0 ? "firstBlocks" : "otherBlocks").GetInt32();
+                bool directions = index > 0 && item.TryGetProperty("otherDirections", out var pairedDirections) && pairedDirections.GetBoolean();
+                bool sides = blocks == 2 && !directions;
                 return new Exercise
                 {
                     Id = id, Name = $"Exercise {id}", Video = $"exercise_{id}.mp4",
@@ -148,11 +151,14 @@ public sealed class WorkoutVarietyPlanningTests
                     Score = 0, MuscularDemand = light && copy == 1 ? 2 : 0,
                     Practice = "Test", MotionProfile = "Test", Mode = ExerciseMode.Repetition,
                     Presentation = ExercisePresentation.Motion, HoldFramePercent = 0,
-                    SideSequence = blocks == 2 ? ExerciseSideSequence.ScreenLeftThenRight : ExerciseSideSequence.Continuous,
+                    SideSequence = sides ? ExerciseSideSequence.ScreenLeftThenRight : ExerciseSideSequence.Continuous,
+                    DirectionSequence = directions ? ExerciseDirectionSequence.ForwardThenBackward : ExerciseDirectionSequence.None,
                     SequenceBlocks = Enumerable.Range(0, blocks).Select(b => new ExerciseSequenceBlock
                     {
-                        ExerciseId = id, SideCue = blocks == 2 ? b == 0 ? ExerciseSequenceSideCue.ScreenLeft : ExerciseSequenceSideCue.ScreenRight : ExerciseSequenceSideCue.None,
-                        MirrorMedia = b == 1,
+                        ExerciseId = id,
+                        SideCue = sides ? b == 0 ? ExerciseSequenceSideCue.ScreenLeft : ExerciseSequenceSideCue.ScreenRight : ExerciseSequenceSideCue.None,
+                        DirectionCue = directions ? b == 0 ? ExerciseSequenceDirectionCue.Forward : ExerciseSequenceDirectionCue.Backward : ExerciseSequenceDirectionCue.None,
+                        MirrorMedia = sides && b == 1,
                     }).ToArray(),
                     OnlyFeetTouchGround = true, ShoeAgnostic = true, MaxSpaceMeters = 2, Equipment = "None", Silent = true,
                     HardFloorCompatibility = ExerciseHardFloorCompatibility.Compatible,

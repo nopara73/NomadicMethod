@@ -15,7 +15,7 @@ public sealed partial class ExerciseSessionService
         WorkoutState probe = JsonSerializer.Deserialize(json, WorkoutJsonContext.Default.WorkoutState)!;
         probe.OuraRecovery = state.OuraRecovery;
         probe.ActiveCatalogRevision = CatalogMigrationRules.CurrentCatalogRevision;
-        probe.ActiveCoverageAccountingVersion = 2;
+        probe.ActiveCoverageAccountingVersion = WorkoutSequencePolicy.SidedBudgetPlanningVersion;
         probe.ActiveWorkoutMinutes = minutes;
         probe.ActiveWorkoutModifiers = NormalizeWorkoutModifiers(modifiers);
         probe.ActiveDurationSelectionGroupIds = null;
@@ -57,7 +57,8 @@ public sealed partial class ExerciseSessionService
         IReadOnlySet<string> protectedGroupIds,
         int reservedRepeatMinutes,
         Func<WorkoutGroup[], IReadOnlyDictionary<string, int>> plan,
-        out WorkoutGroup[] resolvedGroups)
+        out WorkoutGroup[] resolvedGroups,
+        int? sidedBlockBudget = null)
     {
         Dictionary<int, bool> fitness = GetFitnessEligibility(state);
         Dictionary<string, int> protectedRoots = protectedGroupIds
@@ -66,7 +67,7 @@ public sealed partial class ExerciseSessionService
         IReadOnlyDictionary<string, int> Solve(WorkoutGroup[] groups)
         {
             EnsurePlannableWorkoutAvailability(state, state.ActiveWorkoutMinutes, modifiers,
-                groups, protectedRoots, reservedRepeatMinutes);
+                groups, protectedRoots, reservedRepeatMinutes, sidedBlockBudget);
             return plan(groups);
         }
         int budget = state.ActiveWorkoutMinutes - reservedRepeatMinutes;
@@ -74,6 +75,12 @@ public sealed partial class ExerciseSessionService
             root.SequenceBlocks.Length <= budget && GetSequenceRoot(root).Id == root.Id &&
             fitness.GetValueOrDefault(root.Id) && GetSequenceExercises(root)
                 .All(member => IsCompatibleWithModifiers(member, modifiers))).ToArray();
+        // Repartitioning cannot make a session filled entirely with sided work
+        // meet a lower sided-block budget.
+        if (protectedGroupIds.Count == 0 && (sidedBlockBudget ?? GetSidedBlockBudget(state)) < budget &&
+            roots.Length > 0 && roots.All(root => WorkoutSequencePolicy.GetSidedBlockCount(root) > 0))
+            throw new InvalidOperationException("No complete exercise lineup exists within the sided exercise limit.");
+
         HashSet<CanonicalMuscleGroup> required = initialGroups
             .SelectMany(group => group.CanonicalGroups).ToHashSet();
         WorkoutGroup[] parents = KnownWorkoutGroups.Values

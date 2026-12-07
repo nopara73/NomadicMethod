@@ -180,11 +180,13 @@ public sealed class SingleDirectionTests
         WorkoutGroup current = service.GetNextGroup(state)!;
         WorkoutGroup[] prefix = service.GetActiveGroups(state)
             .Where(g => g.Order <= current.Order || g.SelectionKey == current.SelectionKey).ToArray();
+        HashSet<int> retainedExercises = prefix.Select(round => service.GetSelectedExercise(state, round).Id).ToHashSet();
         service.ResizeActiveWorkout(state, 20);
         Assert.Equal(prefix, service.GetActiveGroups(state).Take(prefix.Length));
         Assert.Equal(2, service.GetSelectedExercise(state, current).SequenceBlocks.Length);
         Assert.DoesNotContain(Cases.PreferredRoot, state.ActiveSingleDirectionExerciseIds);
-        Assert.Contains(409, state.ActiveSingleDirectionExerciseIds);
+        Assert.All(Cases.DirectionalRoots.Where(id => !retainedExercises.Contains(id)),
+            id => Assert.Contains(id, state.ActiveSingleDirectionExerciseIds));
         state = Reload(state);
         service.RestoreAfterReopen(state);
         Assert.Equal(20, service.GetActiveGroups(state).Count);

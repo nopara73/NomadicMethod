@@ -1020,11 +1020,9 @@ public static class WorkoutModifierPolicy
                     {
                         Minutes = minutes,
                         Profile = profile,
-                        MaximumDistinctExerciseCount = GetMaximumDistinctLineupSize(
-                            exercises,
-                            groups,
-                            profile,
-                            minutes),
+                        MaximumDistinctExerciseCount = GetMaximumLineupSize(exercises, groups, profile,
+                            minutes, allowRepeatedMovements: false,
+                            sidedBlockBudget: WorkoutSequencePolicy.GetSidedBlockBudget(minutes)),
                         RequiredDistinctExerciseCount = groups.Length,
                     };
                 });
@@ -1051,7 +1049,8 @@ public static class WorkoutModifierPolicy
                     .GetResolution(Math.Min(minutes, 30)).Groups
                     .Where(group => IsSelectionGroupAvailable(group, profile)).ToArray();
                 return new WorkoutProfileCompletionDeficiency(minutes, profile,
-                    GetMaximumCompleteLineupSize(exercises, groups, profile, minutes),
+                    GetMaximumLineupSize(exercises, groups, profile, minutes, allowRepeatedMovements: true,
+                        sidedBlockBudget: WorkoutSequencePolicy.GetSidedBlockBudget(minutes)),
                     groups.Length);
             })).Where(result => result.MaximumCoveredGroupCount < result.RequiredGroupCount)
             .ToArray();
@@ -1086,7 +1085,8 @@ public static class WorkoutModifierPolicy
         IReadOnlyList<WorkoutGroup> groups,
         WorkoutModifiers profile,
         int? workoutMinutes,
-        bool allowRepeatedMovements)
+        bool allowRepeatedMovements,
+        int sidedBlockBudget = int.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(exercises);
         ArgumentNullException.ThrowIfNull(groups);
@@ -1145,7 +1145,8 @@ public static class WorkoutModifierPolicy
                     coverageMask,
                     exercise.SequenceBlocks.Length,
                     utilities,
-                    exercise.Id));
+                    exercise.Id,
+                    WorkoutSequencePolicy.GetSidedBlockCount(exercise)));
             }
         }
 
@@ -1166,8 +1167,8 @@ public static class WorkoutModifierPolicy
 
         AtomicSequenceLineup lineup = (allowRepeatedMovements
             ? AtomicSequenceLineupSolver.SolveAllowingRepeatedMovements(
-                groups.Count, availableBlocks, candidates)
-            : AtomicSequenceLineupSolver.Solve(groups.Count, availableBlocks, candidates)) ?? throw new InvalidOperationException(
+                groups.Count, availableBlocks, candidates, sidedBlockBudget: sidedBlockBudget)
+            : AtomicSequenceLineupSolver.Solve(groups.Count, availableBlocks, candidates, sidedBlockBudget: sidedBlockBudget)) ?? throw new InvalidOperationException(
                 "Atomic lineup validation could not place empty muscle slots.");
         return lineup.ExerciseIdByGroupIndex.Values.Count(exerciseId =>
             exerciseId > 0);
@@ -1303,6 +1304,8 @@ public static class WorkoutModifierPolicy
             .Select(MassGroupingTaxonomy.GetResolution)
             .Single(candidate => candidate.Groups.Any(known => known.Id == group.Id));
         int blockCount = WorkoutSequencePolicy.GetBlockCount(exercise, resolution.Minutes);
+        if (WorkoutSequencePolicy.GetSidedBlockCount(exercise) > WorkoutSequencePolicy.GetSidedBlockBudget(resolution.Minutes))
+            return false;
         if (blockCount == 1) return true;
         WorkoutGroup[] available = resolution.Groups
             .Where(candidate => IsSelectionGroupAvailable(candidate, profile)).ToArray();

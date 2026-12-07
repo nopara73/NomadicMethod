@@ -82,6 +82,9 @@ public sealed class FixedPositionTests
         Assert.Equal(ExerciseSideSequence.Alternating, legacy.Single(e => e.Id == id).SideSequence);
         Assert.Single(legacy.Single(e => e.Id == id).SequenceBlocks);
         var state = new WorkoutState();
+        string targetSlot = MassGroupingTaxonomy.GetResolution(30).Groups.Single(group =>
+            group.CanonicalGroups.Contains(legacy.Single(exercise => exercise.Id == id).PrimaryCanonicalGroup)).Id;
+        state.KeptExerciseRootIdsBySelectionGroupId[targetSlot] = [id];
         var service = new ExerciseSessionService(legacy, new Random(1), () => now);
         service.Initialize(state);
         service.StartWorkout(state, 30, WorkoutModifiers.Floor | WorkoutModifiers.Elevation | WorkoutModifiers.UpperBodyClothing);

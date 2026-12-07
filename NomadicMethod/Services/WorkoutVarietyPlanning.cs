@@ -30,6 +30,7 @@ public sealed partial class ExerciseSessionService
         int remaining = state.ActiveWorkoutMinutes - placements.Sum(p => p.Root.SequenceBlocks.Length);
         if (remaining <= 0 || groups.Length >= 63) return false;
 
+        int sidedBudget = GetSidedBlockBudget(state) - placements.Sum(p => WorkoutSequencePolicy.GetSidedBlockCount(p.Root));
         HashSet<int> usedMovements = placements.Select(p =>
             WorkoutModifierPolicy.GetSessionMovementId(p.Root)).ToHashSet();
         Dictionary<int, bool> eligibility = GetFitnessEligibility(state);
@@ -37,6 +38,7 @@ public sealed partial class ExerciseSessionService
         HashSet<int> declined = GetDifficultyDeclinedMovementIds(state);
         Exercise[] available = _exercises.Where(root =>
             root.SequenceBlocks.Length > 0 && root.SequenceBlocks.Length <= remaining &&
+            WorkoutSequencePolicy.GetSidedBlockCount(root) <= sidedBudget &&
             GetSequenceRoot(root).Id == root.Id && eligibility.GetValueOrDefault(root.Id) &&
             !usedMovements.Contains(WorkoutModifierPolicy.GetSessionMovementId(root)) &&
             !excluded.Contains(WorkoutModifierPolicy.GetSessionMovementId(root)) &&
@@ -84,7 +86,7 @@ public sealed partial class ExerciseSessionService
                     lineup = ChooseBestDistinctLineup(state, [extraGroup], state.ActiveWorkoutModifiers,
                         carriedKeepRootIdsBySelectionGroupId: carriedKeeps,
                         reservedRepeatMinutes: state.ActiveWorkoutMinutes - remaining,
-                        allowedExerciseIds: allowedRoots);
+                        allowedExerciseIds: allowedRoots, sidedBlockBudget: sidedBudget);
                     Exercise extraRoot = _exercisesById[lineup[extraGroup.Id]];
                     if (usedMovements.Contains(WorkoutModifierPolicy.GetSessionMovementId(extraRoot)))
                     { allowedRoots.Remove(extraRoot.Id); continue; }
