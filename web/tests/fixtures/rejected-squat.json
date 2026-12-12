@@ -1,0 +1,20 @@
+{
+  "minutes": 7,
+  "modifiers": 13374,
+  "exerciseIds": [15, 31, 145, 165, 167, 168, 569, 1251, 1402, 1419, 1734, 1755],
+  "keptCalfRaise": 569,
+  "cases": [
+    {
+      "name": "a different calf exercise leaves room for both knee extensions",
+      "warmup": { "1755": -2 },
+      "expectedPair": 145,
+      "expectedTarget": "r7.knee-extensors"
+    },
+    {
+      "name": "two competing pairs require a broader hips and thighs target",
+      "warmup": { "1755": -2, "165": -3 },
+      "expectedPair": 569,
+      "expectedTarget": "r5.hips-thighs"
+    }
+  ]
+}

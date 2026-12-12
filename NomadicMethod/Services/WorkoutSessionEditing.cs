@@ -32,14 +32,13 @@ public sealed partial class ExerciseSessionService
             {
                 if (protectedGroups.Contains(trapped.Id)) continue;
                 WorkoutExercisePhase phase = phases[trapped.Id];
-                Exercise[] eligible = roots.Where(root => IsWorkoutSelectionCandidate(
-                    state, root, trapped, state.ActiveWorkoutModifiers, groups)).ToArray();
-                if (state.ActiveWorkoutModifiers.HasFlag(WorkoutModifiers.Light) && eligible.Any(IsDemandZeroSequence))
-                    eligible = eligible.Where(IsDemandZeroSequence).ToArray();
                 bool Accepted(Exercise root) =>
                     !declinedMovements.Contains(WorkoutModifierPolicy.GetSessionMovementId(root)) &&
                     GetPhaseRefusalDepth(state, root, phase) == 0;
-                if (eligible.Length == 0 || eligible.Any(Accepted)) continue;
+                // Inspect the solved lineup. A candidate that qualifies in isolation
+                // may not fit alongside the other sequences under the sided limit.
+                int selected = state.SelectedExerciseIds[GetSelectionStorageKey(trapped.Id, state.ActiveWorkoutModifiers)];
+                if (Accepted(_exercisesById[selected])) continue;
                 foreach (WorkoutGroup broader in KnownWorkoutGroups.Values
                     .Where(g => g.CanonicalGroups.IsProperSupersetOf(trapped.CanonicalGroups) &&
                         WorkoutModifierPolicy.IsSelectionGroupAvailable(g, state.ActiveWorkoutModifiers,
@@ -95,10 +94,10 @@ public sealed partial class ExerciseSessionService
         }
     }
 
-    // Old global scores still rank choices. Explicit phase or difficulty
-    // feedback can change the anatomical grouping of a new plan.
+    // Each vote is stored on one root. Count actual votes across aliases in
+    // this phase only, without mixing in the catalog's legacy scores.
     private long GetPhaseRefusalDepth(WorkoutState state, Exercise root, WorkoutExercisePhase phase) =>
-        GetMovementRoots(root).Max(variant => Math.Max(0L,
+        GetMovementRoots(root).Sum(variant => Math.Max(0L,
             -(long)GetPhaseScoreAdjustment(state, variant, phase)));
 
     private (int DeclinedBlocks, int RefusedBlocks, int LightBlocks) GetPreparedWorkoutFeedbackCost(

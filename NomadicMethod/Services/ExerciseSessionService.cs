@@ -15,6 +15,7 @@ public sealed partial class ExerciseSessionService
         WorkoutModifiers.Silence;
 
     private const int CurrentStateVersion = 30;
+    private const int RepeatedDownvoteThreshold = 2;
     private const int DominantLightModeStateVersion = 29;
     private const int ExplicitLightModeStateVersion = 28;
     private const int ImplicitUpperBodyClothingStateVersion = 27;
@@ -511,8 +512,8 @@ public sealed partial class ExerciseSessionService
         CarrySlotPreferencesForward(state, resolveEmptySlots: true);
         RepairActiveLineup(state, preserveCurrentSelections: false, resolveEmptySlots: true);
         SetActiveLongWorkoutAllocation(state);
-        BroadenRejectedSelectionSlots(state);
         ReconcileLineupWithScheduledPhases(state);
+        BroadenRejectedSelectionSlots(state);
         FillRemainingTimeWithDistinctSelections(state);
         RebalanceNewExercisesByMuscleBalance(state);
         SetActiveLongWorkoutAllocation(state);
@@ -548,8 +549,8 @@ public sealed partial class ExerciseSessionService
             EnableLightModeForExistingActiveWorkout(state);
             RepairActiveLineup(state, preserveCurrentSelections: false, resolveEmptySlots: true);
             SetActiveLongWorkoutAllocation(state);
-            BroadenRejectedSelectionSlots(state);
             ReconcileLineupWithScheduledPhases(state);
+            BroadenRejectedSelectionSlots(state);
             FillRemainingTimeWithDistinctSelections(state);
             RebalanceNewExercisesByMuscleBalance(state);
             SetActiveLongWorkoutAllocation(state);
@@ -2019,6 +2020,7 @@ public sealed partial class ExerciseSessionService
                 key => GetMovementRefusalDepth(state, _exercisesById[key.Id], key.Phase));
         var refusalRanks = refusalDepths.Values.Append(0L).Distinct().OrderDescending()
             .Select((depth, rank) => (depth, rank)).ToDictionary(entry => entry.depth, entry => entry.rank);
+        var lastDownvotes = GetLastDownvoteOrders(state);
 
         int[] orderedScores = candidates
             .SelectMany(exercise => groups
@@ -2099,6 +2101,11 @@ public sealed partial class ExerciseSessionService
         }
         if (hasFitnessEvidence) refusalWeight = AddPriorityDimension(Math.Max(0, refusalRanks.Count - 1));
         BigInteger keptExerciseWeight = AddPriorityDimension(1L);
+        int historyLength = state.WorkoutHistory.Count + 1;
+        BigInteger downvoteAgeWeight = lastDownvotes.Count == 0 ? BigInteger.Zero : AddPriorityDimension(historyLength);
+        // A Keep elsewhere can use the only time available for an alternative
+        // pair. A single vote still uses ordinary scoring.
+        BigInteger avoidRepeatedDownvotesWeight = AddPriorityDimension(1L);
         BigInteger acceptedDifficultyWeight = hasDifficultyPreference ? AddPriorityDimension(1L) : BigInteger.Zero;
         BigInteger unexcludedWeight = AddPriorityDimension(1L);
         BigInteger lightDayOpportunityWeight = AddPriorityDimension(1L);
@@ -2153,8 +2160,12 @@ public sealed partial class ExerciseSessionService
             int selectionScore = includeSlotPreference
                 ? GetSelectionScore(state, exercise, phase)
                 : 0;
-            bool isDownvotedInPhase = includeSlotPreference &&
-                GetMovementRoots(exercise).Any(root => GetPhaseScoreAdjustment(state, root, phase) < 0);
+            long refusalDepth = refusalDepths[(exercise.Id, phase)];
+            long phaseDownvotes = refusalDepth > 0 ? GetPhaseRefusalDepth(state, exercise, phase) : 0;
+            bool isDownvotedInPhase = phaseDownvotes > 0;
+            bool repeatedDownvotes = phaseDownvotes >= RepeatedDownvoteThreshold;
+            int lastDownvote = repeatedDownvotes
+                ? lastDownvotes.GetValueOrDefault((WorkoutModifierPolicy.GetSessionMovementId(exercise), phase)) : 0;
             bool hasHardOpportunity = includeSlotPreference &&
                 hardRotationStatus == HardExerciseRotationStatus.FreshHard &&
                 !difficultyDeclined && !isDownvotedInPhase &&
@@ -2181,13 +2192,15 @@ public sealed partial class ExerciseSessionService
                 (!excludedMovements.Contains(WorkoutModifierPolicy.GetSessionMovementId(exercise))
                     ? unexcludedWeight : BigInteger.Zero) +
                 (!difficultyDeclined ? acceptedDifficultyWeight : BigInteger.Zero) +
+                (!repeatedDownvotes ? avoidRepeatedDownvotesWeight : BigInteger.Zero) +
+                (historyLength - lastDownvote) * downvoteAgeWeight +
                 (hasHardOpportunity
                     ? hardOpportunityWeight
                     : BigInteger.Zero) +
                 (hasContextualKeepPreference
                     ? keptExerciseWeight
                     : BigInteger.Zero) +
-                refusalRanks[hasContextualKeepPreference ? 0L : refusalDepths[(exercise.Id, phase)]] * refusalWeight +
+                refusalRanks[hasContextualKeepPreference ? 0L : refusalDepth] * refusalWeight +
                 (includeSlotPreference
                     ? scoreRanks[selectionScore] * scoreWeight
                     : BigInteger.Zero) +
@@ -2384,7 +2397,7 @@ public sealed partial class ExerciseSessionService
             if (!fitness.DeclinedMovements.Contains(WorkoutModifierPolicy.GetSessionMovementId(root)) &&
                 groups.Any(g => lineup[g.Id] == id && (IsSequenceKept(state, g.Id, root) ||
                     carriedKeepRootIdsBySelectionGroupId.GetValueOrDefault(g.Id)?.Contains(id) == true) &&
-                    GetMovementRoots(root).All(member => GetPhaseScoreAdjustment(state, member, GetSelectionPhase(g)) >= 0) &&
+                    GetPhaseRefusalDepth(state, root, GetSelectionPhase(g)) == 0 &&
                     WorkoutRecoveryPolicy.GetRotationStatus(GetSequenceSelectionExerciseForGroup(root, g), g,
                         state.LastHardWorkUnixMillisecondsByPrimaryMuscle, selectionTimeUnixMilliseconds) != HardExerciseRotationStatus.RecoveringHard &&
                     !WorkoutRecoveryPolicy.IsModerateExerciseRecovering(GetSequenceSelectionExerciseForGroup(root, g),
@@ -2792,6 +2805,33 @@ public sealed partial class ExerciseSessionService
     private Exercise[] GetMovementRoots(Exercise exercise) =>
         _movementRootsById[WorkoutModifierPolicy.GetSessionMovementId(GetSequenceRoot(exercise))];
 
+    // When every feasible choice was repeatedly downvoted, rotate away from
+    // recent refusals. Only recorded decisions and shuffles establish recency.
+    private Dictionary<(int Movement, WorkoutExercisePhase Phase), int> GetLastDownvoteOrders(WorkoutState state)
+    {
+        var orders = new Dictionary<(int, WorkoutExercisePhase), int>();
+        if (!state.ExerciseScoreAdjustmentsByPhase.Values.Any(scores => scores.Values.Any(v => v < 0)))
+            return orders;
+        int order = 0;
+        foreach (var session in state.WorkoutHistory.Append(state.ActiveWorkoutSession))
+        {
+            if (session is null) continue;
+            order++;
+            foreach (var decision in session.Decisions)
+                if (decision.Outcome is ExerciseOutcome.X or ExerciseOutcome.TooEasy)
+                    Record(decision.RootExerciseId, decision.ExercisePhase);
+            foreach (var change in session.SelectionChanges)
+                Record(change.RejectedRootExerciseId, change.ExercisePhase);
+        }
+        return orders;
+
+        void Record(int id, WorkoutExercisePhase phase)
+        {
+            if (phase != WorkoutExercisePhase.Unknown && _exercisesById.TryGetValue(id, out var root))
+                orders[(WorkoutModifierPolicy.GetSessionMovementId(root), phase)] = order;
+        }
+    }
+
     // Read existing feedback without rewriting historical scores or creating
     // fake votes for aliases. Refusal follows the physical movement in its phase.
     private long GetMovementRefusalDepth(WorkoutState state, Exercise exercise, WorkoutExercisePhase phase) =>
@@ -2810,6 +2850,7 @@ public sealed partial class ExerciseSessionService
         OrderMovementFamilies(candidates, exercise);
         HashSet<int> difficultyDeclined = GetDifficultyDeclinedMovementIds(state);
         WorkoutExercisePhase phase = GetExercisePhase(group);
+        var lastDownvotes = GetLastDownvoteOrders(state);
         long now = GetCurrentUnixTimeMilliseconds();
         var ordered = candidates.Select(item =>
         {
@@ -2819,11 +2860,14 @@ public sealed partial class ExerciseSessionService
                 state.LastHardWorkUnixMillisecondsByPrimaryMuscle, now) == HardExerciseRotationStatus.RecoveringHard;
             bool moderateRecovery = WorkoutRecoveryPolicy.IsModerateExerciseRecovering(member,
                 state.LastMeaningfulWorkUnixMillisecondsByPrimaryMuscle, now);
-            bool kept = IsSequenceKept(state, group.SelectionKey, root) && !hardRecovery && !moderateRecovery &&
-                !GetMovementRoots(root).Any(variant => GetPhaseScoreAdjustment(state, variant, phase) < 0);
+            long phaseDownvotes = GetPhaseRefusalDepth(state, root, phase);
+            bool repeated = phaseDownvotes >= RepeatedDownvoteThreshold;
+            bool kept = IsSequenceKept(state, group.SelectionKey, root) && !hardRecovery && !moderateRecovery && phaseDownvotes == 0;
             return (Item: item, Priority: (
                 Light: state.ActiveWorkoutModifiers.HasFlag(WorkoutModifiers.Light) && !IsDemandZeroSequence(root) ? 1 : 0,
                 Difficulty: difficultyDeclined.Contains(WorkoutModifierPolicy.GetSessionMovementId(root)) ? 1 : 0,
+                RepeatedDownvotes: repeated ? 1 : 0,
+                LastDownvote: repeated ? lastDownvotes.GetValueOrDefault((WorkoutModifierPolicy.GetSessionMovementId(root), phase)) : 0,
                 Kept: kept ? 0 : 1,
                 Refusals: kept ? 0 : GetMovementRefusalDepth(state, root, phase),
                 HardRecovery: hardRecovery ? 1 : 0,
@@ -6156,12 +6200,13 @@ public sealed partial class ExerciseSessionService
                     if (removedPlacements.Any(placement =>
                     {
                         WorkoutExercisePhase phase = GetProjectedSelectionPhase(state, placement.Anchor, groups.Length);
-                        return GetMovementRefusalDepth(state, candidate, phase) >
-                                GetMovementRefusalDepth(state, placement.Root, phase);
+                        return (GetPhaseRefusalDepth(state, candidate, phase) >= RepeatedDownvoteThreshold &&
+                            GetPhaseRefusalDepth(state, placement.Root, phase) < RepeatedDownvoteThreshold) ||
+                            GetMovementRefusalDepth(state, candidate, phase) >
+                            GetMovementRefusalDepth(state, placement.Root, phase);
                     }))
                     {
-                        // Balancing cannot bring
-                        // back a refused family in place of a fresh choice.
+                        // A legacy score must not let balancing undo a phase downvote.
                         continue;
                     }
 

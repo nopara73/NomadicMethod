@@ -114,8 +114,9 @@ The optimizer applies these priorities lexicographically:
    while harder work fills only slots that demand-`0` work cannot cover;
 3. honor temporary family exclusions made by shuffling this workout;
 4. prefer families whose latest difficulty response is neither too easy nor too hard;
-5. retain contextual keeps, except demand-`1` and demand-`2` keeps whose
-   primary muscle is still inside the applicable recovery window;
+5. avoid movements downvoted at least twice in the scheduled phase, then
+   retain contextual Keeps unless the primary muscle of a demand-`1`
+   or demand-`2` Keep is still inside the applicable recovery window.
 6. when the fitness zone restricts the pool, prefer a smaller refusal depth across
    the movement family's aliases;
 7. when the fitness zone restricts the pool, prefer work outside recovery;
@@ -144,7 +145,12 @@ sequence root only in the phase where the rejection occurs: blocks 1–15
 are **warmup**, blocks 16–45 are **peak performance**, and blocks 46 onward are
 **fatigued**. It does not alter the sequence members' catalog scores or penalize
 the movement in either of the other two phases.
-Intermediate block rests do not score or offer the heart.
+Two or more downvotes in the same phase give the movement lower priority
+than alternatives even when a Keep in a different slot competes for time.
+The count includes votes on its aliases. If every feasible choice has repeated
+downvotes, the planner prefers the movement rejected least recently in that
+phase. Both Shuffle and Next count. A single downvote still uses ordinary
+scoring. Intermediate block rests do not score or offer the heart.
 
 “Too easy” also applies that phase-local `-1` downvote while retaining its
 difficulty evidence. “Too hard” updates difficulty evidence without a downvote.
@@ -191,12 +197,15 @@ ahead of a mandatory difficulty mismatch whenever complete sequences can still
 fill the selected duration. Personalization diagnostics must count the choices
 remaining after both physical restrictions and the fitness-zone filter.
 
-For a new workout or an explicit duration edit, a narrow slot whose every eligible
-choice has phase rejection or latest difficulty feedback may broaden to an
-existing parent anatomical group. Only complete sibling groups are merged, and
-the replacement must reduce difficulty-mismatched blocks, then phase-rejected
-blocks, without reducing Light coverage. Completed and current selections stay
-fixed; reopening an unfinished workout never triggers this regrouping.
+For new workouts and explicit duration edits, the planner checks feedback
+against the complete schedule. For example, at seven minutes only one two-sided
+pair fits. A saved calf exercise can give way to another choice to leave room
+for both knee extensions. The calf exercise stays in the user's Keeps.
+If the best schedule still includes a phase downvote or a difficulty mismatch,
+the planner can merge complete sibling slots into an existing parent target.
+The new plan must reduce difficulty-mismatched blocks or, at equal difficulty,
+reduce phase-rejected blocks. Light coverage cannot decrease. Completed and
+current selections stay fixed. Reopening never triggers this regrouping.
 
 Modifier profiles share a logical slot, so a Keep made with Insect off remains
 the Keep for that same slot with Insect on whenever the exercise is eligible.

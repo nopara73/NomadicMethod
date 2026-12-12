@@ -483,6 +483,10 @@ test("web and mobile scope rejection feedback to the same workout phases", () =>
     /Dictionary<WorkoutExercisePhase, Dictionary<int, int>>[\s\S]*ExerciseScoreAdjustmentsByPhase/,
   );
   assert.match(workoutModule, /exerciseScoreAdjustmentsByPhase/);
+  for (const planner of [sessionService, workoutModule]) {
+    assert.match(planner, /keptExerciseWeight[\s\S]*avoidRepeatedDownvotesWeight[\s\S]*acceptedDifficultyWeight/);
+    assert.match(planner, /!repeatedDownvotes \? avoidRepeatedDownvotesWeight/);
+  }
   assert.match(
     sessionService,
     /SetActiveLongWorkoutAllocation\(state\);[\s\S]*ReconcileLineupWithScheduledPhases\(state\);/,

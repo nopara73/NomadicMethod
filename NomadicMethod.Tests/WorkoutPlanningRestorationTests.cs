@@ -86,6 +86,73 @@ public sealed class WorkoutPlanningRestorationTests
         Assert.Equal(7, service.GetActiveGroups(state).Count);
     }
 
+    private sealed record SquatFixture(int Minutes, WorkoutModifiers Modifiers, int[] ExerciseIds,
+        int KeptCalfRaise, SquatCase[] Cases);
+    private sealed record SquatCase(Dictionary<int, int> Warmup, int ExpectedPair, string ExpectedTarget);
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void DownvotedSkaterSquatsDoNotReturnWhenPairsCompeteForTime(int caseIndex)
+    {
+        var fixture = JsonSerializer.Deserialize<SquatFixture>(File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "Assets", "rejected-squat.json")), JsonOptions)!;
+        var item = fixture.Cases[caseIndex];
+        var catalog = Catalog().Where(e => fixture.ExerciseIds.Contains(e.Id)).ToArray();
+        var service = new ExerciseSessionService(catalog, new Random(12), () => Now);
+        var state = new WorkoutState();
+        service.Initialize(state);
+        state.ExerciseScoreAdjustmentsByPhase[WorkoutExercisePhase.Warmup] = new(item.Warmup);
+        state.KeptExerciseRootIdsBySelectionGroupId["r7.lower-legs-feet"] = [fixture.KeptCalfRaise];
+        service.StartWorkout(state, fixture.Minutes, fixture.Modifiers);
+
+        var rounds = service.GetActiveGroups(state).ToArray();
+        Assert.Equal(fixture.Minutes, rounds.Length);
+        Assert.Equal(2, rounds.Count(g => service.GetSelectedExercise(state, g).Id == item.ExpectedPair));
+        var selections = state.ActiveWorkoutSession!.InitialSelections;
+        Assert.Contains(item.ExpectedTarget, selections.SelectMany(s => s.CoveredWorkoutGroupIds));
+        Assert.All(selections, s =>
+        {
+            Assert.DoesNotContain(s.RootExerciseId, item.Warmup.Keys);
+            Assert.Equal(1, s.SetCount);
+        });
+        Assert.Equal(item.Warmup, state.ExerciseScoreAdjustmentsByPhase[WorkoutExercisePhase.Warmup]);
+        Assert.Contains(fixture.KeptCalfRaise, state.KeptExerciseRootIdsBySelectionGroupId["r7.lower-legs-feet"]);
+        var saved = Reload(state);
+        service.RestoreAfterReopen(saved);
+        Assert.Equal(rounds, service.GetActiveGroups(saved));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExhaustedChoicesRotateByLastDownvoteInThisPhase(bool shuffle)
+    {
+        var catalog = Catalog().Where(e => e.Id is 101 or 1755 or 1130 or 1402).ToArray();
+        var service = new ExerciseSessionService(catalog, new Random(12), () => Now);
+        var state = new WorkoutState();
+        service.Initialize(state);
+        state.ExerciseScoreAdjustmentsByPhase[WorkoutExercisePhase.Warmup] = new() { [101] = -3, [1755] = -2 };
+        state.ExerciseScoreAdjustmentsByPhase[WorkoutExercisePhase.PeakPerformance] = new() { [101] = -1 };
+        foreach (int id in new[] { 101, 101, 101, 1755, 1755, 101 })
+        {
+            var log = new WorkoutSessionLog { SessionId = state.NextWorkoutSessionId++, Status = WorkoutSessionStatus.Interrupted };
+            var phase = state.WorkoutHistory.Count == 5 ? WorkoutExercisePhase.PeakPerformance : WorkoutExercisePhase.Warmup;
+            if (shuffle && id == 1755)
+                log.SelectionChanges.Add(new() { RejectedRootExerciseId = id, ExercisePhase = phase });
+            else
+                log.Decisions.Add(new() { RootExerciseId = id, ExercisePhase = phase, Outcome = ExerciseOutcome.X });
+            state.WorkoutHistory.Add(log);
+        }
+        service.StartWorkout(state, 3, WorkoutModifiers.Floor | WorkoutModifiers.Elevation);
+        var selections = state.ActiveWorkoutSession!.InitialSelections;
+        Assert.Contains(selections, s => s.RootExerciseId == 101);
+        Assert.DoesNotContain(selections, s => s.RootExerciseId == 1755);
+        Assert.Equal(3, service.GetActiveGroups(state).Count);
+        Assert.Equal(6, state.WorkoutHistory.Count);
+        Assert.Equal(-2, state.ExerciseScoreAdjustmentsByPhase[WorkoutExercisePhase.Warmup][1755]);
+    }
+
     public static IEnumerable<object[]> RejectedSlotCases() =>
         JsonSerializer.Deserialize<RejectedSlotCase[]>(File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "Assets", "rejected-slot-fallback-cases.json")), JsonOptions)!

@@ -10,6 +10,7 @@ import "./workout-duration.js";
 
 const CIRCUIT_ORDER_VERSION = 2;
 const SIDED_BUDGET_PLANNING_VERSION = 3;
+const REPEATED_DOWNVOTE_THRESHOLD = 2;
 const SOFT_SURFACE_STATION = 32;
 
 export const SUPPORTED_MINUTES = globalThis.nomadicMethodDuration.minutes;
@@ -5315,8 +5316,8 @@ export class WorkoutSession {
     this.carrySlotPreferencesForward(true);
     this.repairActiveLineup(false, true);
     this.setActiveLongWorkoutAllocation();
-    this.broadenRejectedSelectionSlots();
     this.reconcileLineupWithScheduledPhases();
+    this.broadenRejectedSelectionSlots();
     this.fillRemainingTimeWithDistinctSelections();
     this.rebalanceNewExercisesByMuscleBalance();
     this.setActiveLongWorkoutAllocation();
@@ -5347,13 +5348,12 @@ export class WorkoutSession {
       for (const trapped of groups) {
         if (protectedGroups.has(trapped.id)) continue;
         const phase = phases.get(trapped.id);
-        let eligible = roots.filter(root => this.isWorkoutSelectionCandidate(
-          root, trapped, this.state.activeWorkoutModifiers, groups));
-        if ((this.state.activeWorkoutModifiers & WORKOUT_MODIFIERS.Light) !== 0 && eligible.some(root => this.isDemandZeroSequence(root)))
-          eligible = eligible.filter(root => this.isDemandZeroSequence(root));
         const accepted = root => !declinedMovements.has(getSessionMovementId(root)) &&
           this.getPhaseRefusalDepth(root, phase) === 0;
-        if (!eligible.length || eligible.some(accepted)) continue;
+        // A candidate eligible in isolation can still exceed the sided limit
+        // alongside the other sequences. Inspect the solved lineup instead.
+        const selected = this.state.selectedExerciseIds[this.getSelectionStorageKey(trapped.id, this.state.activeWorkoutModifiers)];
+        if (accepted(this.exercisesById.get(selected))) continue;
         const broaderGroups = [...ALL_GROUPS.values()].filter(g =>
           g.canonicalGroups.length > trapped.canonicalGroups.length &&
           trapped.canonicalGroups.every(muscle => g.canonicalGroups.includes(muscle)) &&
@@ -5399,9 +5399,10 @@ export class WorkoutSession {
     }
   }
 
-  // Global legacy scores rank choices; explicit phase or difficulty feedback changes grouping.
+  // Each vote is stored on one root. Count only this phase's votes across aliases.
   getPhaseRefusalDepth(root, phase) {
-    return Math.max(0, ...this.getMovementRoots(root).map(variant => -this.getPhaseScoreAdjustment(variant, phase)));
+    return this.getMovementRoots(root).reduce((sum, variant) =>
+      sum + Math.max(0, -this.getPhaseScoreAdjustment(variant, phase)), 0);
   }
 
   getPreparedWorkoutFeedbackCost(declinedMovements) {
@@ -5615,8 +5616,8 @@ export class WorkoutSession {
       enableLightModeForExistingActiveWorkout(this.state);
       this.repairActiveLineup(false, true);
       this.setActiveLongWorkoutAllocation();
-      this.broadenRejectedSelectionSlots();
       this.reconcileLineupWithScheduledPhases();
+      this.broadenRejectedSelectionSlots();
       this.fillRemainingTimeWithDistinctSelections();
       this.rebalanceNewExercisesByMuscleBalance();
       this.setActiveLongWorkoutAllocation();
@@ -7553,6 +7554,7 @@ export class WorkoutSession {
       })));
     const refusalRanks = new Map([...new Set([0, ...refusalDepths.values()])].sort((a, b) => b - a)
       .map((depth, rank) => [depth, rank]));
+    const lastDownvotes = this.getLastDownvoteOrders();
     const orderedScores = [...new Set(candidates.flatMap((exercise) => groups
       .filter((group) => isAllowed(exercise, group))
       .map((group) => this.getSelectionScore(
@@ -7627,6 +7629,11 @@ export class WorkoutSession {
     }
     if (hasFitnessEvidence) refusalWeight = addPriorityDimension(Math.max(0, refusalRanks.size - 1));
     const keptExerciseWeight = addPriorityDimension(1);
+    const historyLength = this.state.workoutHistory.length + 1;
+    const downvoteAgeWeight = lastDownvotes.size === 0 ? 0n : addPriorityDimension(historyLength);
+    // Another Keep can use the only time available for an alternative pair.
+    // A single vote still uses ordinary scoring.
+    const avoidRepeatedDownvotesWeight = addPriorityDimension(1);
     const acceptedDifficultyWeight = hasDifficultyPreference ? addPriorityDimension(1) : 0n;
     const unexcludedWeight = addPriorityDimension(1);
     const lightDayOpportunityWeight = addPriorityDimension(1);
@@ -7670,8 +7677,11 @@ export class WorkoutSession {
       const selectionScore = includeSlotPreference
         ? this.getSelectionScore(exercise, phase)
         : 0;
-      const isDownvotedInPhase = includeSlotPreference &&
-        this.getMovementRoots(exercise).some(root => this.getPhaseScoreAdjustment(root, phase) < 0);
+      const refusalDepth = refusalDepths.get(`${exercise.id}:${phase}`);
+      const phaseDownvotes = refusalDepth > 0 ? this.getPhaseRefusalDepth(exercise, phase) : 0;
+      const isDownvotedInPhase = phaseDownvotes > 0;
+      const repeatedDownvotes = phaseDownvotes >= REPEATED_DOWNVOTE_THRESHOLD;
+      const lastDownvote = repeatedDownvotes ? lastDownvotes.get(`${getSessionMovementId(exercise)}:${phase}`) ?? 0 : 0;
       const hasHardOpportunity = includeSlotPreference &&
         hardRotationStatus === HARD_ROTATION_STATUS.FreshHard &&
         !difficultyDeclined && !isDownvotedInPhase &&
@@ -7691,9 +7701,11 @@ export class WorkoutSession {
           : 0n) +
         (!excludedMovements.has(getSessionMovementId(exercise)) ? unexcludedWeight : 0n) +
         (!difficultyDeclined ? acceptedDifficultyWeight : 0n) +
+        (!repeatedDownvotes ? avoidRepeatedDownvotesWeight : 0n) +
+        BigInt(historyLength - lastDownvote) * downvoteAgeWeight +
         (hasHardOpportunity ? hardOpportunityWeight : 0n) +
         (hasContextualKeepPreference ? keptExerciseWeight : 0n) +
-        BigInt(refusalRanks.get(hasContextualKeepPreference ? 0 : refusalDepths.get(`${exercise.id}:${phase}`))) * refusalWeight +
+        BigInt(refusalRanks.get(hasContextualKeepPreference ? 0 : refusalDepth)) * refusalWeight +
         (includeSlotPreference
           ? BigInt(scoreRanks.get(selectionScore)) * scoreWeight
           : 0n) +
@@ -7856,7 +7868,7 @@ export class WorkoutSession {
       const kept = !fitness.declinedMovements.has(getSessionMovementId(root)) &&
         groups.some(g => lineup.get(g.id) === id && (this.isSequenceKept(g.id, root) ||
         carriedKeepRootIdsBySelectionGroupId.get(g.id)?.has(id)) &&
-        this.getMovementRoots(root).every(member => this.getPhaseScoreAdjustment(member, getSelectionPhase(g)) >= 0) &&
+        this.getPhaseRefusalDepth(root, getSelectionPhase(g)) === 0 &&
         getHardRotationStatus(this.getSequenceSelectionExerciseForGroup(root, g), g,
           this.state.lastHardWorkUnixMillisecondsByPrimaryMuscle, selectionTimeUnixMilliseconds) !== HARD_ROTATION_STATUS.RecoveringHard &&
         !isModerateExerciseRecovering(this.getSequenceSelectionExerciseForGroup(root, g),
@@ -8141,6 +8153,27 @@ export class WorkoutSession {
     return this.movementRootsById.get(getSessionMovementId(this.getSequenceRoot(exercise)));
   }
 
+  // When every choice was repeatedly downvoted, prefer the least recently
+  // rejected family. Scores alone cannot tell us which one was last.
+  getLastDownvoteOrders() {
+    const orders = new Map();
+    if (!Object.values(this.state.exerciseScoreAdjustmentsByPhase).some(scores =>
+      Object.values(scores).some(value => value < 0))) return orders;
+    let order = 0;
+    const record = (id, phase) => {
+      const root = this.exercisesById.get(id);
+      if (root && phase && phase !== "Unknown") orders.set(`${getSessionMovementId(root)}:${phase}`, order);
+    };
+    for (const session of [...this.state.workoutHistory, this.state.activeWorkoutSession]) {
+      if (!session) continue;
+      order++;
+      for (const decision of session.decisions ?? [])
+        if (decision.outcome === "x" || decision.outcome === "easy") record(decision.rootExerciseId, decision.exercisePhase);
+      for (const change of session.selectionChanges ?? []) record(change.rejectedRootExerciseId, change.exercisePhase);
+    }
+    return orders;
+  }
+
   getMovementRefusalDepth(exercise, phase) {
     return Math.max(0, ...this.getMovementRoots(exercise).map(root =>
       Math.max(-this.getPhaseScoreAdjustment(root, phase), -this.getSelectionScore(root, phase))));
@@ -8155,6 +8188,7 @@ export class WorkoutSession {
     this.orderMovementFamilies(candidates, exercise);
     const difficultyDeclined = this.getDifficultyDeclinedMovementIds();
     const phase = this.getExercisePhase(group);
+    const lastDownvotes = this.getLastDownvoteOrders();
     const now = this.getCurrentUnixTimeMilliseconds();
     const ordered = candidates.map(item => {
       const root = exercise(item), member = this.getSequenceSelectionExerciseForGroup(root, group);
@@ -8162,11 +8196,14 @@ export class WorkoutSession {
         this.state.lastHardWorkUnixMillisecondsByPrimaryMuscle, now) === HARD_ROTATION_STATUS.RecoveringHard;
       const moderateRecovery = isModerateExerciseRecovering(member,
         this.state.lastMeaningfulWorkUnixMillisecondsByPrimaryMuscle, now);
-      const kept = this.isSequenceKept(getSelectionKey(group), root) && !hardRecovery && !moderateRecovery &&
-        !this.getMovementRoots(root).some(variant => this.getPhaseScoreAdjustment(variant, phase) < 0);
+      const phaseDownvotes = this.getPhaseRefusalDepth(root, phase);
+      const repeated = phaseDownvotes >= REPEATED_DOWNVOTE_THRESHOLD;
+      const kept = this.isSequenceKept(getSelectionKey(group), root) && !hardRecovery && !moderateRecovery && phaseDownvotes === 0;
       return { item, priority: [
         Number((this.state.activeWorkoutModifiers & WORKOUT_MODIFIERS.Light) !== 0 && !this.isDemandZeroSequence(root)),
         Number(difficultyDeclined.has(getSessionMovementId(root))),
+        Number(repeated),
+        repeated ? lastDownvotes.get(`${getSessionMovementId(root)}:${phase}`) ?? 0 : 0,
         kept ? 0 : 1, kept ? 0 : this.getMovementRefusalDepth(root, phase), Number(hardRecovery), Number(moderateRecovery),
         -this.getSelectionScore(root, phase),
       ] };
@@ -9410,9 +9447,11 @@ export class WorkoutSession {
           }
           if (removedPlacements.some(placement => {
             const phase = this.getProjectedSelectionPhase(placement.anchor, groups.length);
-            return this.getMovementRefusalDepth(candidate, phase) > this.getMovementRefusalDepth(placement.root, phase);
+            return (this.getPhaseRefusalDepth(candidate, phase) >= REPEATED_DOWNVOTE_THRESHOLD &&
+              this.getPhaseRefusalDepth(placement.root, phase) < REPEATED_DOWNVOTE_THRESHOLD) ||
+              this.getMovementRefusalDepth(candidate, phase) > this.getMovementRefusalDepth(placement.root, phase);
           })) {
-            // A balance improvement cannot restart a more-refused family.
+            // A legacy score must not let balancing undo a phase downvote.
             continue;
           }
           if (removedPlacements.some(placement =>

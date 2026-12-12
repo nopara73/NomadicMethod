@@ -54,6 +54,54 @@ for (const item of cases) {
   }
 }
 
+const squat = JSON.parse(await readFile(new URL("fixtures/rejected-squat.json", import.meta.url), "utf8"));
+for (const item of squat.cases) {
+  test("downvoted Skater Squats stay out when " + item.name, () => {
+    const exercises = catalog.filter(e => squat.exerciseIds.includes(e.id));
+    const session = new WorkoutSession(exercises, createDefaultState(), () => 0.42, () => now);
+    session.initialize();
+    session.state.exerciseScoreAdjustmentsByPhase.Warmup = {...item.warmup};
+    session.state.keptExerciseRootIdsBySelectionGroupId["r7.lower-legs-feet"] = [squat.keptCalfRaise];
+    session.startWorkout(squat.minutes, squat.modifiers);
+
+    const rounds = session.getActiveGroups();
+    assert.equal(rounds.length, squat.minutes);
+    assert.equal(rounds.filter(g => session.getSelectedExercise(g).id === item.expectedPair).length, 2);
+    const selections = session.state.activeWorkoutSession.initialSelections;
+    assert.ok(selections.some(s => s.coveredWorkoutGroupIds.includes(item.expectedTarget)));
+    assert.ok(selections.every(s => !Object.hasOwn(item.warmup, s.rootExerciseId) && s.setCount === 1));
+    assert.deepEqual(session.state.exerciseScoreAdjustmentsByPhase.Warmup, item.warmup);
+    assert.ok(session.state.keptExerciseRootIdsBySelectionGroupId["r7.lower-legs-feet"].includes(squat.keptCalfRaise));
+    const saved = new WorkoutSession(exercises, structuredClone(session.state), () => 0.9, () => now);
+    saved.restoreAfterReopen();
+    assert.deepEqual(saved.getActiveGroups(), rounds);
+  });
+}
+
+for (const shuffle of [false, true]) {
+  test("exhausted choices rotate by last downvote in this phase, shuffle " + shuffle, () => {
+    const exercises = catalog.filter(e => [101, 1755, 1130, 1402].includes(e.id));
+    const session = new WorkoutSession(exercises, createDefaultState(), () => 0.42, () => now);
+    session.initialize();
+    const state = session.state;
+    state.exerciseScoreAdjustmentsByPhase = {Warmup: {101: -3, 1755: -2}, PeakPerformance: {101: -1}};
+    for (const id of [101, 101, 101, 1755, 1755, 101]) {
+      const log = {sessionId: state.nextWorkoutSessionId++, status: "Interrupted", blocks: [], decisions: [], selectionChanges: []};
+      const exercisePhase = state.workoutHistory.length === 5 ? "PeakPerformance" : "Warmup";
+      if (shuffle && id === 1755) log.selectionChanges.push({rejectedRootExerciseId: id, exercisePhase});
+      else log.decisions.push({rootExerciseId: id, exercisePhase, outcome: "x"});
+      state.workoutHistory.push(log);
+    }
+    session.startWorkout(3, M.Floor | M.Elevation);
+    const selected = state.activeWorkoutSession.initialSelections.map(s => s.rootExerciseId);
+    assert.ok(selected.includes(101));
+    assert.ok(!selected.includes(1755));
+    assert.equal(session.getActiveGroups().length, 3);
+    assert.equal(state.workoutHistory.length, 6);
+    assert.equal(state.exerciseScoreAdjustmentsByPhase.Warmup[1755], -2);
+  });
+}
+
 for (const item of rejectedSlotCases) {
   test(`rejected singleton fallback: ${item.name}`, () => {
     // Preserve the actual older singleton fixture after filling the catalog.

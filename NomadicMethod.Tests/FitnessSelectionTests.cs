@@ -86,6 +86,25 @@ public sealed class FitnessSelectionTests
     }
 
     [Fact]
+    public void ShufflePrefersLegacyLowScoresOverPhaseDownvotedAliases()
+    {
+        var (exercises, ratings, state) = DiscoveryFixture();
+        exercises.Single(e => e.Id == 7).Score = -10;
+        state.ExerciseScoreAdjustmentsByPhase[WorkoutExercisePhase.Warmup] = new() { [3] = -1, [6] = -1 };
+        var service = new ExerciseSessionService(exercises, new ZeroRandom(), () => Now, fitnessRatings: ratings);
+        service.StartWorkout(state, 3, WorkoutModifiers.None);
+        foreach (int kept in new[] { 1, 2 })
+        {
+            var current = service.GetNextGroup(state)!;
+            Assert.Equal(kept, service.GetSelectedExercise(state, current).Id);
+            Assert.NotNull(service.ShuffleNextExercise(state, current));
+        }
+        Assert.Equal(7, service.GetSelectedExercise(state, service.GetNextGroup(state)!).Id);
+        Assert.Equal(-1, state.ExerciseScoreAdjustmentsByPhase[WorkoutExercisePhase.Warmup][3]);
+        Assert.Equal(-1, state.ExerciseScoreAdjustmentsByPhase[WorkoutExercisePhase.Warmup][6]);
+    }
+
+    [Fact]
     public void LightStillDominatesDifficultyPreference()
     {
         var (exercises, ratings, state) = DiscoveryFixture(lightStress: true);
