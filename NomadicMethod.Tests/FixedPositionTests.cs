@@ -18,7 +18,9 @@ public sealed class FixedPositionTests
     [Theory]
     [InlineData(1223)]
     [InlineData(1413)]
-    public void AlternatingTrunkMotionStillRequiresBothFixedPositions(int id)
+    [InlineData(1754)]
+    [InlineData(1755)]
+    public void BothFixedPositionsAreRequiredInOneSelection(int id)
     {
         using JsonDocument cases = JsonDocument.Parse(File.ReadAllText(
             Path.Combine(AppContext.BaseDirectory, "Assets", "fixed-position-cases.json")));
@@ -31,17 +33,22 @@ public sealed class FixedPositionTests
         Assert.Equal(new[] { false, true }, exercise.SequenceBlocks.Select(b => b.MirrorMedia));
         Assert.All(exercise.SequenceBlocks, b => Assert.Equal(id, b.ExerciseId));
         Assert.False(WorkoutSequencePolicy.CanUseSingleDirection(exercise));
+        Assert.Equal(2, WorkoutSequencePolicy.GetSidedBlockCount(exercise));
         foreach (int minutes in new[] { 3, 5, 7, 10, 15, 20, 30, 60, 90 })
             Assert.Equal(2, WorkoutSequencePolicy.GetBlockCount(exercise, minutes));
         Assert.Equal(c.GetProperty("sessionMovementId").GetInt32(), WorkoutModifierPolicy.GetSessionMovementId(exercise));
         WorkoutGroup template = MassGroupingTaxonomy.GetResolution(30).Groups[0];
-        Assert.Equal(new[] { WorkoutBlockAccent.Blue, WorkoutBlockAccent.Red },
+        Assert.Equal(exercise.SideSequence == ExerciseSideSequence.ScreenLeftThenRight
+                ? new[] { WorkoutBlockAccent.Red, WorkoutBlockAccent.Blue }
+                : new[] { WorkoutBlockAccent.Blue, WorkoutBlockAccent.Red },
             exercise.SequenceBlocks.Select(b => WorkoutDisplayPolicy.GetAccent(template with { SequenceSideCue = b.SideCue })));
     }
 
     [Theory]
     [InlineData(1223)]
     [InlineData(1413)]
+    [InlineData(1754)]
+    [InlineData(1755)]
     public void ShorteningRetainsBothPositionsOfTheCurrentSelection(int id)
     {
         Exercise[] catalog = Catalog();
@@ -73,13 +80,24 @@ public sealed class FixedPositionTests
     [InlineData(1413, "Ready")]
     [InlineData(1413, "Movement")]
     [InlineData(1413, "Rest")]
-    public void Revision98RetainsItsOriginalCheckpointAndPreferences(int id, string phase)
+    [InlineData(1754, "Ready")]
+    [InlineData(1754, "Movement")]
+    [InlineData(1754, "Rest")]
+    [InlineData(1755, "Ready")]
+    [InlineData(1755, "Movement")]
+    [InlineData(1755, "Rest")]
+    public void PreviousRevisionRetainsItsOriginalCheckpointAndPreferences(int id, string phase)
     {
+        using JsonDocument cases = JsonDocument.Parse(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Assets", "fixed-position-cases.json")));
+        JsonElement c = cases.RootElement.EnumerateArray().Single(e => e.GetProperty("id").GetInt32() == id);
+        int revision = c.TryGetProperty("previousRevision", out var previous) ? previous.GetInt32() : 98;
         DateTimeOffset now = DateTimeOffset.Parse("2026-10-29T00:00:00Z");
         Exercise[] catalog = Catalog();
         catalog.Single(e => e.Id == id).Score = 100000;
-        Exercise[] legacy = WorkoutCatalogPolicy.ForWorkout(catalog, 98).ToArray();
-        Assert.Equal(ExerciseSideSequence.Alternating, legacy.Single(e => e.Id == id).SideSequence);
+        Exercise[] legacy = WorkoutCatalogPolicy.ForWorkout(catalog, revision).ToArray();
+        Assert.Equal(revision == 98 ? ExerciseSideSequence.Alternating : ExerciseSideSequence.Continuous,
+            legacy.Single(e => e.Id == id).SideSequence);
         Assert.Single(legacy.Single(e => e.Id == id).SequenceBlocks);
         var state = new WorkoutState();
         string targetSlot = MassGroupingTaxonomy.GetResolution(30).Groups.Single(group =>
@@ -99,8 +117,8 @@ public sealed class FixedPositionTests
         }
         if (phase == "Movement") service.BeginMovement(state, current, 28000, now.AddSeconds(28).ToUnixTimeMilliseconds());
         if (phase == "Rest") service.BeginRest(state, current, now.AddSeconds(15).ToUnixTimeMilliseconds());
-        state.CatalogRevision = 98;
-        state.ActiveCatalogRevision = 98;
+        state.CatalogRevision = revision;
+        state.ActiveCatalogRevision = revision;
         if (phase == "Ready") state.ActiveCatalogRevision = 0;
         state.KeptExerciseRootIdsBySelectionGroupId[current.SelectionKey] = [id];
         string history = JsonSerializer.Serialize(state.ActiveWorkoutSession);
@@ -113,7 +131,7 @@ public sealed class FixedPositionTests
             state = JsonSerializer.Deserialize<WorkoutState>(JsonSerializer.Serialize(state), Options)!;
             service = new ExerciseSessionService(catalog, new Random(3), () => now.AddDays(1));
             service.RestoreAfterReopen(state);
-            Assert.Equal(98, state.ActiveCatalogRevision);
+            Assert.Equal(revision, state.ActiveCatalogRevision);
             Assert.Equal(rounds, service.GetActiveGroups(state).Select(g => (g.Id, service.GetSelectedExercise(state, g).Id)));
             Assert.Equal(history, JsonSerializer.Serialize(state.ActiveWorkoutSession));
             Assert.Equal(archived, JsonSerializer.Serialize(state.WorkoutHistory));

@@ -151,7 +151,7 @@ test("Hard Floor refills seven minutes without repeating incline push-ups", () =
   const session = new WorkoutSession(exercises, state, () => 0.42);
   session.startWorkout(fixture.minutes, fixture.modifiers);
 
-  // Keep both calf-raise sides. Skater Squats cover the hip slot vacated
+  // Keep both calf-raise sides. Bodyweight Squats cover the hip slot vacated
   // by Reverse Tabletop. High Plank would recreate the hand conflict.
   const rounds = session.getActiveGroups();
   assert.deepEqual(rounds.map(r => session.getSelectedExercise(r).id).sort((a, b) => a - b), fixture.expectedBlocks);

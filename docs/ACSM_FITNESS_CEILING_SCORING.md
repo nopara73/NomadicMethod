@@ -33,14 +33,19 @@ measure latency or accuracy. The task design draws on the
 [flanker experiment](https://doi.org/10.3758/BF03203267) and
 [task switching experiment](https://doi.org/10.1037/0096-3445.124.2.207).
 
-## Exercise replacements in revision 112
+## Exercise replacements in revisions 112 and 113
 
 New workouts use seven distinct exercises. Pilates Roll-Over and Seated
 Double-Leg Circles use ordinary demonstrations. The seated circles play
 two adjacent 45-second blocks with separately filmed directions.
 
-Kneeling Leg Sweeps, Skater Squats, Standing Trunk Circles, Standing Trunk
-Bends, and Lateral Squat Wave show one movement each. Before each trial a
+Since revision 113, Skater Squats and Kneeling Leg Sweeps each use two
+consecutive 45-second blocks, one per leg. Both count toward the sided
+block limit. Only unfinished revision 112 workouts retain their original
+one-block target trials and reaction-time selection ratings.
+
+Standing Trunk Circles, Standing Trunk Bends and Lateral Squat Wave
+still use target trials. Before each trial a
 filled dot marks the track to watch. The active track can change between
 trials. When the dot turns green, it gives the direction for that repetition.
 The other dot may move in a different direction. After the response window

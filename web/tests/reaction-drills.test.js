@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { ReactionDrill, resolveReactionDrills } from '../reaction-drills.js';
 import {
-  CURRENT_CATALOG_REVISION, DIRECTIONAL_REACTION_EXERCISE_IDS,
+  CURRENT_CATALOG_REVISION, DIRECTIONAL_REACTION_EXERCISE_IDS, isReactionPlanAvailable,
   FITNESS_COVERAGE_EXERCISE_IDS, getWorkoutCatalog, LEGACY_REACTION_CHOICE_IDS, REVISION_112_EXERCISE_IDS,
 } from '../workout.js';
 const json = relative => JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8'));
@@ -208,6 +208,14 @@ test('standing trunk bends use the same vertical direction when the workout is m
 test('saved workouts retain their response plans and new workouts exclude the choice variants', () => {
   assert.equal(plans.size, 25 + DIRECTIONAL_REACTION_EXERCISE_IDS.length + 5 + 7);
   assert.deepEqual([...plans.values()].filter(p => p.protocol === 'TargetChoice').map(p => p.exerciseId), [1754, 1755, 1756, 1757, 1758]);
+  for (const id of [1754, 1755]) {
+    assert.equal(catalog.find(e => e.id === id).reactionCueLevel, 0);
+    assert.equal(isReactionPlanAvailable(plans.get(id), 112), true);
+    for (const revision of [0, 111, CURRENT_CATALOG_REVISION])
+      assert.equal(isReactionPlanAvailable(plans.get(id), revision), false);
+  }
+  for (const id of [1756, 1757, 1758])
+    assert.equal(isReactionPlanAvailable(plans.get(id), CURRENT_CATALOG_REVISION), true);
   assert.deepEqual([...plans.values()].filter(p => p.protocol === 'DirectionalContext').map(p => p.exerciseId),
     DIRECTIONAL_REACTION_EXERCISE_IDS);
   assert.deepEqual([...plans.values()].filter(p => ['TwoChoice', 'FourChoice', 'ContextChoice'].includes(p.protocol))

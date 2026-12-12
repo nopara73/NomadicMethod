@@ -76,6 +76,7 @@ const workoutSource = (await readFile(path.join(webRoot, "workout.js"), "utf8"))
   .replace('./exercise-names.js', `./${moduleOutputs.get('exercise-names')}`)
   .replace('./workout-variety.js', `./${moduleOutputs.get('workout-variety')}`)
   .replace('./workout-protocol-history.js', `./${moduleOutputs.get('workout-protocol-history')}`)
+  .replace('./reaction-drills.js', `./${moduleOutputs.get('reaction-drills')}`)
   .replace('./workout-duration.js', `./${durationOutputName}`)
   .replace('./light-cadence.js', `./${lightCadenceOutputName}`)
   .replace('./completion-profile.js', `./${moduleOutputs.get('completion-profile')}`)
@@ -97,7 +98,9 @@ if (!workoutSource.includes(moduleOutputs.get('exercise-names')) || workoutSourc
   throw new Error('Could not content-address the exercise-name policy.');
 }
 if (!workoutSource.includes(moduleOutputs.get('workout-protocol-history')) ||
-    workoutSource.includes('./workout-protocol-history.js')) {
+    workoutSource.includes('./workout-protocol-history.js') ||
+    !workoutSource.includes(moduleOutputs.get('reaction-drills')) ||
+    workoutSource.includes('./reaction-drills.js')) {
   throw new Error("Could not content-address the saved workout protocol history.");
 }
 const workoutOutputName = fingerprintedName("workout", "js", workoutSource);

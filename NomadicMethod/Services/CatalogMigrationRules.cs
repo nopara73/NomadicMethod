@@ -33,7 +33,8 @@ public static class CatalogMigrationRules
     // fixed-thumb drills and Deep-Squat Walk.
     // Revision 111 replaces mixed reaction menus for new workouts.
     // Revision 112 replaces arrow-cue variants with reviewed standalone exercises.
-    public const int CurrentCatalogRevision = 112;
+    // Revision 113 gives each working leg its own block in squats and sweeps.
+    public const int CurrentCatalogRevision = 113;
     private const int HardFloorSlipperinessCatalogRevision = 53;
     private const int ReusedShyAuditCatalogRevision = 70;
     private const int LastCumulativeWorkoutStateRevision = 3;

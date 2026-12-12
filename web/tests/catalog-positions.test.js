@@ -39,16 +39,20 @@ test("the pose review changes only execution geometry and retains the historical
 });
 
 test("all catalog poses and runtime media have current independent reviews", async () => {
-  assert.deepEqual(await checkFixedPositionReviews(), { exercises: 948, oppositeBlocks: 408, reactionClips: 50 });
+  assert.deepEqual(await checkFixedPositionReviews(), { exercises: 948, oppositeBlocks: 410, reactionClips: 50 });
 });
 
 test("the pose gate rejects alternating motion with a missing opposite linked/direction position", () => {
-  const make = (mirrorMedia, mediaSegment) => ({ exerciseId: 2, mirrorMedia, mediaSegment });
+  const make = (mirrorMedia, mediaSegment) => ({ exerciseId: 2, mirrorMedia, mediaSegment,
+    sideCue: mirrorMedia ? "ScreenLeft" : "ScreenRight" });
   const reviews = [{ id: 2, coverage: "OppositeBlocks" }];
   const owner = { id: 1, sideSequence: "Alternating", sequenceBlocks: [make(false,"FirstDirection"), make(true,"FirstDirection"), make(false,"SecondDirection")] };
   assert.deepEqual(findPositionCoverageDeficiencies([owner], reviews), [{ id: 2, ownerId: 1, segment: "SecondDirection", reason: "Missing opposite position" }]);
   owner.sequenceBlocks.push(make(true,"SecondDirection"));
   assert.deepEqual(findPositionCoverageDeficiencies([owner], reviews), []);
+  owner.sequenceBlocks[1].sideCue = "None";
+  assert.deepEqual(findPositionCoverageDeficiencies([owner], reviews),
+    [{ id: 2, ownerId: 1, segment: "FirstDirection", reason: "Missing timed side cues" }]);
 });
 
 for (const c of cases) test(`${c.id} retains every fixed position in its owning atomic sequence`, () => {

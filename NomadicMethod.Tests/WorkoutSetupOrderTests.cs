@@ -269,7 +269,7 @@ public sealed class WorkoutSetupOrderTests
         state.ExerciseScoreAdjustmentsByPhase[WorkoutExercisePhase.Warmup] = fixture.WarmupScores;
         service.StartWorkout(state, fixture.Minutes, fixture.Modifiers);
 
-        // Keep both calf-raise sides. Skater Squats cover the hip slot vacated
+        // Keep both calf-raise sides. Bodyweight Squats cover the hip slot vacated
         // by Reverse Tabletop. High Plank would recreate the hand conflict.
         var rounds = service.GetActiveGroups(state).ToArray();
         Assert.Equal(fixture.ExpectedBlocks, rounds.Select(r => service.GetSelectedExercise(state, r).Id).Order());

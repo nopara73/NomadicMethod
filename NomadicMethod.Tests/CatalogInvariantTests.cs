@@ -1060,7 +1060,7 @@ public sealed class CatalogInvariantTests
         Exercise[] timedSideExercises = exercises
             .Where(exercise => exercise.SideSequence.UsesTimedSides())
             .ToArray();
-        Assert.Equal(408, timedSideExercises.Length);
+        Assert.Equal(410, timedSideExercises.Length);
         Dictionary<int, (string Name, ExerciseSideSequence SideSequence)>
             auditedMirroredSideSequences = new()
             {
@@ -1217,8 +1217,8 @@ public sealed class CatalogInvariantTests
         });
         Dictionary<int, int> expectedSequenceBlockDistribution = new()
         {
-            [1] = 497,
-            [2] = 372,
+            [1] = 495,
+            [2] = 374,
             [3] = 12,
             [4] = 26,
         };

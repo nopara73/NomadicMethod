@@ -104,6 +104,16 @@ public sealed class ReactionDrillPolicyTests
             Assert.Equal(new[] { 3, 4, 5 }, catalog.ForSelection(112)[id][reaction]);
             Assert.True(catalog.ForSelection(112).HasTrainingClaim(id, reaction));
         }
+        foreach (int id in new[] { 1754, 1755 })
+        {
+            Assert.Equal(new[] { 1, 3, 4, 5 }, catalog.ForSelection(112)[id][reaction]);
+            Assert.True(catalog.ForSelection(112).HasTrainingClaim(id, reaction));
+            foreach (int revision in new[] { 0, CatalogMigrationRules.CurrentCatalogRevision })
+            {
+                Assert.Equal(new[] { 1 }, catalog.ForSelection(revision)[id][reaction]);
+                Assert.False(catalog.ForSelection(revision).HasTrainingClaim(id, reaction));
+            }
+        }
     }
 
     [Fact]
@@ -292,6 +302,16 @@ public sealed class ReactionDrillPolicyTests
         Assert.Equal(new[] { 1754, 1755, 1756, 1757, 1758 }, plans.Values.Where(p => p.Protocol == "TargetChoice")
             .Select(p => p.ExerciseId).Order().ToArray());
         Assert.True(plans[1757].VerticalTarget);
+        foreach (int id in new[] { 1754, 1755 })
+        {
+            Assert.Equal(0, catalog.Single(e => e.Id == id).ReactionCueLevel);
+            Assert.True(plans[id].IsAvailable(112));
+            Assert.False(plans[id].IsAvailable(0));
+            Assert.False(plans[id].IsAvailable(111));
+            Assert.False(plans[id].IsAvailable(CatalogMigrationRules.CurrentCatalogRevision));
+        }
+        foreach (int id in new[] { 1756, 1757, 1758 })
+            Assert.True(plans[id].IsAvailable(CatalogMigrationRules.CurrentCatalogRevision));
         Assert.True(directional.SetEquals(plans.Values.Where(p => p.IsDirectional).Select(p => p.ExerciseId)));
         Assert.True(legacy.SetEquals(plans.Values
             .Where(p => p.Protocol is "TwoChoice" or "FourChoice" or "ContextChoice")

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { resolveReactionDrills } from '../reaction-drills.js';
 import { parseFitnessRatings, serializeFitnessRatings } from '../fitness-profile.js';
-import { getWorkoutCatalog } from '../workout.js';
+import { CURRENT_CATALOG_REVISION, fitnessRatingsForSelection, getWorkoutCatalog } from '../workout.js';
 import { assertMinimumCoverage, buildAudit, coveragePolicy, dimensions, renderCoverageReport, renderScores } from '../../tools/generate-exercise-fitness-ceiling-scores.mjs';
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const catalogSource = read('../../NomadicMethod/Assets/exercises.json').replaceAll('\r\n', '\n');
@@ -18,6 +18,20 @@ const context = { catalogRevision: assessment.catalogRevision,
 const audit = () => buildAudit(catalog, assessment, context);
 const profileFor = (document, id) => Object.values(document.profiles).find(p => p.exerciseIds.includes(id));
 
+test('only revision 112 selects squats and sweeps as random reaction drills', () => {
+  const ratings = parseFitnessRatings(JSON.parse(read('../../NomadicMethod/Assets/fitness_ratings.json')));
+  const reaction = dimensions.indexOf('reactionTime');
+  for (const id of [1754, 1755]) {
+    const legacy = fitnessRatingsForSelection(ratings, 112);
+    assert.deepEqual(legacy.get(id)[reaction], [1, 3, 4, 5]);
+    assert.equal(legacy.trainingCharacteristics.get(id)[reaction], true);
+    for (const revision of [0, CURRENT_CATALOG_REVISION]) {
+      const current = fitnessRatingsForSelection(ratings, revision);
+      assert.deepEqual(current.get(id)[reaction], [1]);
+      assert.equal(current.trainingCharacteristics.get(id)[reaction], false);
+    }
+  }
+});
 test('every exercise has an explicit conditional level set for all ten characteristics', () => {
   const { rows } = audit();
   assert.equal(rows.length, catalog.length);
@@ -89,10 +103,10 @@ test('profile contributor diagnostics distinguish precise evidence from trainabl
   const coverage = diagnostic.coverage;
   assert.deepEqual(coverage.reactionTime[1].sessionMovementIds, [266]);
   assert.equal(coverage.reactionTime[3].count, 0);
-  assert.deepEqual(coverage.muscularStrength[3].exerciseIds, [1702,1710,1752]);
+  assert.deepEqual(coverage.muscularStrength[3].exerciseIds, [1702,1710,1752,1755]);
   assert.deepEqual(coverage.muscularStrength[4].exerciseIds, [1701,1705,1717,1718,1719]);
   assert.deepEqual(coverage.muscularStrength[5].exerciseIds, [1704,1712]);
-  assert.deepEqual(coverage.balance[3].exerciseIds, [1702,1703,1709,1710]);
+  assert.deepEqual(coverage.balance[3].exerciseIds, [1702,1703,1709,1710,1755]);
   assert.deepEqual(coverage.balance[4].exerciseIds, [1705,1711,1717]);
   assert.equal(coverage.balance[5].count, 0);
   assert.deepEqual(coverage.coordination[3].exerciseIds, [1706,1709,1710]);

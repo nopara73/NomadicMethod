@@ -10,5 +10,19 @@
     "sessionMovementId": 1413,
     "sideSequence": "ShownHandPositionThenOpposite",
     "sideCues": ["ShownHandPosition", "OppositeHandPosition"]
+  },
+  {
+    "id": 1754,
+    "sessionMovementId": 1754,
+    "sideSequence": "ScreenRightThenLeft",
+    "sideCues": ["ScreenRight", "ScreenLeft"],
+    "previousRevision": 112
+  },
+  {
+    "id": 1755,
+    "sessionMovementId": 1755,
+    "sideSequence": "ScreenLeftThenRight",
+    "sideCues": ["ScreenLeft", "ScreenRight"],
+    "previousRevision": 112
   }
 ]

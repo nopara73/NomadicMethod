@@ -6,8 +6,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationId>com.local.nomadicmethod</ApplicationId>
-    <ApplicationVersion>216</ApplicationVersion>
-    <ApplicationDisplayVersion>3.92</ApplicationDisplayVersion>
+    <ApplicationVersion>217</ApplicationVersion>
+    <ApplicationDisplayVersion>3.93</ApplicationDisplayVersion>
     <NomadicDebuggable>false</NomadicDebuggable>
     <!-- Device deployments must remain launchable without transient fast-deploy files. -->
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>

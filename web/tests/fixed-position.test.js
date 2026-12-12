@@ -2,21 +2,24 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { WorkoutSession, createDefaultState, getResolution, getWorkoutCatalog, getSequenceBlockCount,
-  canUseSingleDirection, getWorkoutBlockAccent, getSessionMovementId, WORKOUT_MODIFIERS as M } from "../workout.js";
+  canUseSingleDirection, getWorkoutBlockAccent, getSessionMovementId, getSidedBlockCount, WORKOUT_MODIFIERS as M } from "../workout.js";
 
 const catalog = JSON.parse(readFileSync(new URL("../../NomadicMethod/Assets/exercises.json", import.meta.url), "utf8"));
 const cases = JSON.parse(readFileSync(new URL("./fixtures/fixed-position-cases.json", import.meta.url), "utf8"));
 const now = Date.parse("2026-10-29T00:00:00Z");
 
 for (const c of cases) {
-  test(`${c.id} completes both fixed positions despite alternating torso motion`, () => {
+  const revision = c.previousRevision ?? 98;
+  test(`${c.id} completes both fixed positions in one selection`, () => {
     const exercise = catalog.find(e => e.id === c.id);
     assert.equal(exercise.sideSequence, c.sideSequence);
     assert.deepEqual(exercise.sequenceBlocks.map(b => b.sideCue), c.sideCues);
     assert.deepEqual(exercise.sequenceBlocks.map(b => b.mirrorMedia), [false, true]);
     assert.ok(exercise.sequenceBlocks.every(b => b.exerciseId === c.id && b.directionCue === "None"));
-    assert.deepEqual(exercise.sequenceBlocks.map(b => getWorkoutBlockAccent({ sequenceSideCue: b.sideCue })), ["blue", "red"]);
+    assert.deepEqual(exercise.sequenceBlocks.map(b => getWorkoutBlockAccent({ sequenceSideCue: b.sideCue })),
+      c.sideSequence === "ScreenLeftThenRight" ? ["red", "blue"] : ["blue", "red"]);
     assert.equal(canUseSingleDirection(exercise), false);
+    assert.equal(getSidedBlockCount(exercise), 2);
     for (const minutes of [3, 5, 7, 10, 15, 20, 30, 60, 90])
       assert.equal(getSequenceBlockCount(exercise, minutes), 2);
     assert.equal(getSessionMovementId(exercise), c.sessionMovementId);
@@ -55,10 +58,10 @@ for (const c of cases) {
     assert.equal(s.getNextGroup().mirrorSequenceMedia, true);
   });
 
-  for (const phase of ["Ready", "Movement", "Rest"]) test(`${c.id} preserves the revision-98 ${phase} checkpoint and preferences`, () => {
-    const previousCatalog = getWorkoutCatalog(catalog, 98);
+  for (const phase of ["Ready", "Movement", "Rest"]) test(`${c.id} preserves the revision-${revision} ${phase} checkpoint and preferences`, () => {
+    const previousCatalog = getWorkoutCatalog(catalog, revision);
     const oldExercise = previousCatalog.find(e => e.id === c.id);
-    assert.equal(oldExercise.sideSequence, "Alternating");
+    assert.equal(oldExercise.sideSequence, revision === 98 ? "Alternating" : "Continuous");
     assert.equal(oldExercise.sequenceBlocks.length, 1);
     const state = createDefaultState();
     state.scores[c.id] = 100000;
@@ -78,8 +81,8 @@ for (const c of cases) {
     }
     if (phase === "Movement") old.beginMovement(current, 28000, now + 28000);
     if (phase === "Rest") old.beginRest(current, now + 15000);
-    old.state.catalogRevision = 98;
-    old.state.activeCatalogRevision = 98;
+    old.state.catalogRevision = revision;
+    old.state.activeCatalogRevision = revision;
     if (phase === "Ready") delete old.state.activeCatalogRevision;
     old.state.keptExerciseRootIdsBySelectionGroupId[current.selectionGroupId ?? current.id] = [c.id];
     const saved = structuredClone(old.state);
@@ -88,7 +91,7 @@ for (const c of cases) {
     for (let reopen = 0; reopen < 2; reopen++) {
       const restored = new WorkoutSession(catalog, structuredClone(checkpoint), () => 0.8, () => now + 86400000);
       restored.restoreAfterReopen();
-      assert.equal(restored.state.activeCatalogRevision, 98);
+      assert.equal(restored.state.activeCatalogRevision, revision);
       assert.deepEqual(restored.getActiveGroups().map(g => [g.id, restored.getSelectedExercise(g).id]), rounds);
       for (const key of ["activeWorkoutSession", "workoutHistory", "scores", "keptExerciseRootIdsBySelectionGroupId", "outcomes"])
         assert.deepEqual(restored.state[key], saved[key], key);

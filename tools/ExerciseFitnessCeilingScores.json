@@ -3,8 +3,8 @@
   "status": "provisional",
   "assessedOn": "2026-10-31",
   "blockSeconds": 45,
-  "catalogRevision": 112,
-  "catalogSha256": "7f5d83ffc74b33aa90ce5821d1d22bfb8f7d4d71f64707384bd0ff57b5e355a5",
+  "catalogRevision": 113,
+  "catalogSha256": "255946795bf313740215ed4504e58b9471450349ec97e25de2be81d535c5b380",
   "dimensions": [
     "cardiorespiratoryEndurance",
     "muscularStrength",
@@ -12285,8 +12285,8 @@
       }
     },
     "KneelingLegSweeps": {
-      "basis": "Holding one knee and both hands on the floor, the free leg traces the demonstrated arc from lateral to rear. The hip abductors work against the weight of the extended leg. The unpredictable solid target selects the working side, and a separately moving outline can compete with it. Before the directional cue, the filled dot identifies which track to watch. The track can change between trials.",
-      "trainingConditions": "Set up on hands and knees. Sweep with the leg on the side of the solid dot. Take the full sweep out to the side, back, and out again before returning the knee to the mat.",
+      "basis": "Holding one knee and both hands on the floor, the free leg traces the demonstrated arc from lateral to rear. The hip abductors work against the weight of the extended leg.",
+      "trainingConditions": "From hands and knees, sweep the free leg out to the side, back and out again. Keep the same knee planted for the whole block and switch legs for the next block.",
       "exerciseIds": [
         1754
       ],
@@ -12318,10 +12318,7 @@
           1
         ],
         "reactionTime": [
-          1,
-          3,
-          4,
-          5
+          1
         ],
         "speed": [
           1
@@ -12336,13 +12333,13 @@
         "balance": false,
         "coordination": false,
         "power": false,
-        "reactionTime": true,
+        "reactionTime": false,
         "speed": false
       }
     },
     "SkaterSquats": {
-      "basis": "Body weight remains over one planted foot during the full squat and return. The quadriceps and hip extensors perform the loaded rise while the free foot hovers. The unpredictable solid target selects the working side, and a separately moving outline can compete with it. Before the directional cue, the filled dot identifies which track to watch. The track can change between trials.",
-      "trainingConditions": "Stand on the leg on the side of the solid dot. Bend the other knee behind you, complete one squat at the filmed pace, and return to standing.",
+      "basis": "Body weight remains over one planted foot during the full squat and return. The quadriceps and hip extensors perform the loaded rise while the free foot hovers.",
+      "trainingConditions": "Keep the same support foot for the entire block. Bend the other knee behind you, squat at the filmed pace and return to standing. Switch legs for the next block.",
       "exerciseIds": [
         1755
       ],
@@ -12372,10 +12369,7 @@
           1
         ],
         "reactionTime": [
-          1,
-          3,
-          4,
-          5
+          1
         ],
         "speed": [
           1
@@ -12390,7 +12384,7 @@
         "balance": true,
         "coordination": false,
         "power": false,
-        "reactionTime": true,
+        "reactionTime": false,
         "speed": false
       }
     },

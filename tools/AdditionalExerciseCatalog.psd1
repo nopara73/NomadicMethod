@@ -604,8 +604,8 @@
     # Reviewed standalone exercises, December 2026.
     1752 = @{ Name = 'Pilates Roll-Over'; Region = 'CORE'; Practice = 'Bodyweight strength'; MotionProfile = 'PilatesRollOver' }
     1753 = @{ Name = 'Seated Double-Leg Circles'; Region = 'HIPS'; Practice = 'Bodyweight strength'; MotionProfile = 'SeatedDoubleLegCircles' }
-    1754 = @{ Name = 'Kneeling Leg Sweeps'; Region = 'HIPS'; Practice = 'Reaction training'; MotionProfile = 'KneelingLegSweeps' }
-    1755 = @{ Name = 'Skater Squats'; Region = 'LEGS'; Practice = 'Reaction training'; MotionProfile = 'SkaterSquats' }
+    1754 = @{ Name = 'Kneeling Leg Sweeps'; Region = 'HIPS'; Practice = 'Bodyweight conditioning'; MotionProfile = 'KneelingLegSweeps' }
+    1755 = @{ Name = 'Skater Squats'; Region = 'LEGS'; Practice = 'Bodyweight conditioning'; MotionProfile = 'SkaterSquats' }
     1756 = @{ Name = 'Standing Trunk Circles'; Region = 'CORE'; Practice = 'Reaction training'; MotionProfile = 'StandingTrunkCircles' }
     1757 = @{ Name = 'Standing Trunk Bends'; Region = 'BACK'; Practice = 'Reaction training'; MotionProfile = 'StandingTrunkBends' }
     1758 = @{ Name = 'Lateral Squat Wave'; Region = 'LEGS'; Practice = 'Reaction training'; MotionProfile = 'LateralSquatWave' }

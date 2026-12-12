@@ -33,8 +33,11 @@ public sealed record ReactionPlan
     [JsonIgnore] public int LoopFirstSide { get; init; }
     [JsonIgnore] public string LoopLeadCue { get; init; } = "";
 
-    public bool IsAvailable(int catalogRevision) => !IsContinuous || catalogRevision == 0 ||
-        catalogRevision >= WorkoutCatalogPolicy.StandaloneExerciseAdmissionRevision;
+    public bool IsAvailable(int catalogRevision) =>
+        WorkoutCatalogPolicy.Revision112LegTargetIds.Contains(ExerciseId)
+            ? catalogRevision == WorkoutCatalogPolicy.StandaloneExerciseAdmissionRevision
+            : !IsContinuous || catalogRevision == 0 ||
+                catalogRevision >= WorkoutCatalogPolicy.StandaloneExerciseAdmissionRevision;
     [JsonIgnore] public ReactionAction[] Actions { get; init; } = [];
 }
 public sealed record ContinuousReactionDefinition
@@ -305,10 +308,14 @@ public sealed class ReactionDrill
             int count = plan.Protocol switch { "Initiation" or "StopOnly" => 1, "TwoChoice" => 2,
                 "FourChoice" or "ContextChoice" => 4, "DirectionalContext" or "TargetChoice" => 2, _ => 0 };
             int familySize = plan.UsesSameMovement ? 2 : 4;
+            bool legacyLegTarget = WorkoutCatalogPolicy.Revision112LegTargetIds.Contains(plan.ExerciseId);
             if (count == 0 || family?.Actions.Length != familySize || result.ContainsKey(plan.ExerciseId) ||
                 (plan.VerticalTarget && plan.Protocol != "TargetChoice") ||
                 (plan.Protocol == "TargetChoice" && string.IsNullOrWhiteSpace(plan.Instruction)) ||
-                exercise is null || exercise.Practice != "Reaction training" || exercise.ReactionCueLevel <= 0)
+                exercise is null || (legacyLegTarget
+                    ? plan.Protocol != "TargetChoice" || exercise.ReactionCueLevel != 0 ||
+                        exercise.SideSequence is not (ExerciseSideSequence.ScreenLeftThenRight or ExerciseSideSequence.ScreenRightThenLeft)
+                    : exercise.Practice != "Reaction training" || exercise.ReactionCueLevel <= 0))
                 throw new InvalidDataException("Invalid reaction plan.");
             ReactionAction[] actions = family.Actions.Take(count).ToArray();
             foreach (ReactionAction action in actions)
@@ -374,7 +381,8 @@ public sealed class ReactionDrill
                 }],
             });
         }
-        if (catalog.Any(item => item.Practice == "Reaction training" && !result.ContainsKey(item.Id)))
+        if (catalog.Any(item => (item.Practice == "Reaction training" ||
+            WorkoutCatalogPolicy.Revision112LegTargetIds.Contains(item.Id)) && !result.ContainsKey(item.Id)))
             throw new InvalidDataException("Missing reaction plan.");
         return result;
     }

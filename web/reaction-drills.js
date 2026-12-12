@@ -8,6 +8,8 @@ export const REACTION_COUNTDOWN_STEP_MS = 1000;
 export const REACTION_STOP_DELAY_MIN_MS = 200;
 export const REACTION_STOP_DELAY_MAX_MS = 800;
 export const REACTION_STOP_PROBABILITY = 0.25;
+// These target drills remain playable only in revision 112 workouts.
+export const REVISION_112_LEG_TARGET_IDS = Object.freeze([1754, 1755]);
 
 export const isDirectionalReaction = plan => plan.protocol === 'DirectionalContext';
 export const isTargetChoice = plan => plan.protocol === 'TargetChoice';
@@ -34,12 +36,15 @@ export function resolveReactionDrills(document, catalog) {
     const family = families.get(plan.familyId);
     const exercise = catalog.find(item => item.id === plan.exerciseId);
     const directional = isDirectionalReaction(plan);
+    const legacyLegTarget = REVISION_112_LEG_TARGET_IDS.includes(plan.exerciseId);
     const count = { Initiation: 1, StopOnly: 1, TwoChoice: 2, FourChoice: 4, ContextChoice: 4, DirectionalContext: 2, TargetChoice: 2 }[plan.protocol];
     if (!Number.isInteger(plan.exerciseId) || result.has(plan.exerciseId) || !count ||
         (plan.verticalTarget !== undefined && (typeof plan.verticalTarget !== "boolean" || (plan.verticalTarget && !isTargetChoice(plan)))) ||
         (isTargetChoice(plan) && (typeof plan.instruction !== "string" || !plan.instruction.trim())) ||
-        family?.actions.length !== (usesSameMovement(plan) ? 2 : 4) || !exercise || exercise.practice !== 'Reaction training' ||
-        !(exercise.reactionCueLevel > 0)) throw new Error("Invalid reaction plan.");
+        family?.actions.length !== (usesSameMovement(plan) ? 2 : 4) || !exercise ||
+        (legacyLegTarget
+          ? !isTargetChoice(plan) || !['ScreenLeftThenRight', 'ScreenRightThenLeft'].includes(exercise.sideSequence) || exercise.reactionCueLevel !== 0
+          : exercise.practice !== 'Reaction training' || !(exercise.reactionCueLevel > 0))) throw new Error("Invalid reaction plan.");
     const actions = family.actions.slice(0, count).map(action => {
       const source = catalog.find(item => item.id === action.sourceId);
       if (!source || !action.label || !/^reaction_previews\/[a-z0-9_-]+\.png$/.test(action.preview) ||
@@ -104,7 +109,8 @@ export function resolveReactionDrills(document, catalog) {
       })]),
     }));
   }
-  if (catalog.some(item => item.practice === 'Reaction training' && !result.has(item.id))) {
+  if (catalog.some(item => (item.practice === 'Reaction training' ||
+      REVISION_112_LEG_TARGET_IDS.includes(item.id)) && !result.has(item.id))) {
     throw new Error('Missing reaction plan.');
   }
   return result;

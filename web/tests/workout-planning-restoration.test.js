@@ -55,8 +55,30 @@ for (const item of cases) {
 }
 
 const squat = JSON.parse(await readFile(new URL("fixtures/rejected-squat.json", import.meta.url), "utf8"));
+for (const minutes of [3, 5, 7]) {
+  test(`a kept Skater Squat needs room for both legs at ${minutes} minutes`, () => {
+    const exercises = catalog.filter(e => squat.exerciseIds.includes(e.id) && e.id !== 145);
+    const session = new WorkoutSession(exercises, createDefaultState(), () => 0.42, () => now);
+    session.initialize();
+    session.state.keptExerciseRootIdsBySelectionGroupId["r7.knee-extensors"] = [1755];
+    session.state.exerciseScoreAdjustmentsByPhase.Warmup = {1755: 6};
+    session.startWorkout(minutes, squat.modifiers);
+    const rounds = session.getActiveGroups();
+    assert.equal(rounds.length, minutes);
+    const legs = rounds.filter(g => session.getSelectedExercise(g).id === 1755);
+    assert.equal(legs.length, minutes === 7 ? 2 : 0);
+    if (!legs.length) return;
+    assert.equal(rounds.indexOf(legs[0]) + 1, rounds.indexOf(legs[1]));
+    assert.deepEqual(legs.map(g => g.sequenceSideCue), ["ScreenLeft", "ScreenRight"]);
+    assert.deepEqual(legs.map(g => session.isIntermediateSequenceBlock(g)), [true, false]);
+    assert.equal(rounds.filter(g => g.sequenceSideCue && g.sequenceSideCue !== "None").length, 2);
+    const selection = session.state.activeWorkoutSession.initialSelections.filter(s => s.rootExerciseId === 1755);
+    assert.deepEqual(selection.map(s => [s.sequenceBlockCount, s.setCount]), [[2, 1]]);
+  });
+}
+
 for (const item of squat.cases) {
-  test("downvoted Skater Squats stay out when " + item.name, () => {
+  test("downvoted squats stay out when " + item.name, () => {
     const exercises = catalog.filter(e => squat.exerciseIds.includes(e.id));
     const session = new WorkoutSession(exercises, createDefaultState(), () => 0.42, () => now);
     session.initialize();
@@ -80,25 +102,25 @@ for (const item of squat.cases) {
 
 for (const shuffle of [false, true]) {
   test("exhausted choices rotate by last downvote in this phase, shuffle " + shuffle, () => {
-    const exercises = catalog.filter(e => [101, 1755, 1130, 1402].includes(e.id));
+    const exercises = catalog.filter(e => [101, 130, 1130, 1402].includes(e.id));
     const session = new WorkoutSession(exercises, createDefaultState(), () => 0.42, () => now);
     session.initialize();
     const state = session.state;
-    state.exerciseScoreAdjustmentsByPhase = {Warmup: {101: -3, 1755: -2}, PeakPerformance: {101: -1}};
-    for (const id of [101, 101, 101, 1755, 1755, 101]) {
+    state.exerciseScoreAdjustmentsByPhase = {Warmup: {101: -3, 130: -2}, PeakPerformance: {101: -1}};
+    for (const id of [101, 101, 101, 130, 130, 101]) {
       const log = {sessionId: state.nextWorkoutSessionId++, status: "Interrupted", blocks: [], decisions: [], selectionChanges: []};
       const exercisePhase = state.workoutHistory.length === 5 ? "PeakPerformance" : "Warmup";
-      if (shuffle && id === 1755) log.selectionChanges.push({rejectedRootExerciseId: id, exercisePhase});
+      if (shuffle && id === 130) log.selectionChanges.push({rejectedRootExerciseId: id, exercisePhase});
       else log.decisions.push({rootExerciseId: id, exercisePhase, outcome: "x"});
       state.workoutHistory.push(log);
     }
     session.startWorkout(3, M.Floor | M.Elevation);
     const selected = state.activeWorkoutSession.initialSelections.map(s => s.rootExerciseId);
     assert.ok(selected.includes(101));
-    assert.ok(!selected.includes(1755));
+    assert.ok(!selected.includes(130));
     assert.equal(session.getActiveGroups().length, 3);
     assert.equal(state.workoutHistory.length, 6);
-    assert.equal(state.exerciseScoreAdjustmentsByPhase.Warmup[1755], -2);
+    assert.equal(state.exerciseScoreAdjustmentsByPhase.Warmup[130], -2);
   });
 }
 

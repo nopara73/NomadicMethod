@@ -46942,19 +46942,26 @@
     "video": "exercise_videos/exercise_1754.mp4",
     "primaryCanonicalGroup": "HipAbductors",
     "secondaryCanonicalGroups": [],
-    "practice": "Reaction training",
+    "practice": "Bodyweight conditioning",
     "motionProfile": "KneelingLegSweeps",
     "mode": "Repetition",
     "presentation": "Motion",
     "holdFramePercent": 0,
-    "sideSequence": "Continuous",
+    "sideSequence": "ScreenRightThenLeft",
     "directionSequence": "None",
     "sequenceBlocks": [
       {
         "exerciseId": 1754,
-        "sideCue": "None",
+        "sideCue": "ScreenRight",
         "directionCue": "None",
         "mirrorMedia": false,
+        "mediaSegment": "Full"
+      },
+      {
+        "exerciseId": 1754,
+        "sideCue": "ScreenLeft",
+        "directionCue": "None",
+        "mirrorMedia": true,
         "mediaSegment": "Full"
       }
     ],
@@ -46970,7 +46977,7 @@
     "minimumMirrorCoverage": "None",
     "score": 0,
     "muscularDemand": 1,
-    "reactionCueLevel": 5,
+    "reactionCueLevel": 0,
     "onlyFeetTouchGround": false,
     "floorContactPoints": "Feet, Hands, Knees, LowerLegs",
     "shoeAgnostic": true,
@@ -46989,19 +46996,26 @@
       "LateralKneeExtensors",
       "GlutealExtensors"
     ],
-    "practice": "Reaction training",
+    "practice": "Bodyweight conditioning",
     "motionProfile": "SkaterSquats",
     "mode": "Repetition",
     "presentation": "Motion",
     "holdFramePercent": 0,
-    "sideSequence": "Continuous",
+    "sideSequence": "ScreenLeftThenRight",
     "directionSequence": "None",
     "sequenceBlocks": [
       {
         "exerciseId": 1755,
-        "sideCue": "None",
+        "sideCue": "ScreenLeft",
         "directionCue": "None",
         "mirrorMedia": false,
+        "mediaSegment": "Full"
+      },
+      {
+        "exerciseId": 1755,
+        "sideCue": "ScreenRight",
+        "directionCue": "None",
+        "mirrorMedia": true,
         "mediaSegment": "Full"
       }
     ],
@@ -47017,7 +47031,7 @@
     "minimumMirrorCoverage": "None",
     "score": 0,
     "muscularDemand": 2,
-    "reactionCueLevel": 5,
+    "reactionCueLevel": 0,
     "onlyFeetTouchGround": true,
     "floorContactPoints": "Feet",
     "shoeAgnostic": true,

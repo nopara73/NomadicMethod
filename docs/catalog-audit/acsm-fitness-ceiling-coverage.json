@@ -4,8 +4,8 @@
   "status": "provisional",
   "assessedOn": "2026-10-31",
   "blockSeconds": 45,
-  "catalogRevision": 112,
-  "catalogSha256": "7f5d83ffc74b33aa90ce5821d1d22bfb8f7d4d71f64707384bd0ff57b5e355a5",
+  "catalogRevision": 113,
+  "catalogSha256": "255946795bf313740215ed4504e58b9471450349ec97e25de2be81d535c5b380",
   "exerciseCount": 948,
   "ratingScale": {
     "minimum": 1,
@@ -7458,8 +7458,8 @@
     },
     "reactionTime": {
       "1": {
-        "count": 35,
-        "exerciseCount": 36,
+        "count": 33,
+        "exerciseCount": 34,
         "exerciseIds": [
           31,
           37,
@@ -7492,8 +7492,6 @@
           1300,
           1301,
           1621,
-          1754,
-          1755,
           1756,
           1757,
           1758
@@ -7529,8 +7527,6 @@
           1024,
           1043,
           1301,
-          1754,
-          1755,
           1756,
           1757,
           1758
@@ -7614,8 +7610,8 @@
         ]
       },
       "3": {
-        "count": 12,
-        "exerciseCount": 12,
+        "count": 10,
+        "exerciseCount": 10,
         "exerciseIds": [
           248,
           341,
@@ -7624,8 +7620,6 @@
           831,
           954,
           960,
-          1754,
-          1755,
           1756,
           1757,
           1758
@@ -7638,16 +7632,14 @@
           804,
           831,
           960,
-          1754,
-          1755,
           1756,
           1757,
           1758
         ]
       },
       "4": {
-        "count": 12,
-        "exerciseCount": 12,
+        "count": 10,
+        "exerciseCount": 10,
         "exerciseIds": [
           248,
           341,
@@ -7656,8 +7648,6 @@
           831,
           954,
           960,
-          1754,
-          1755,
           1756,
           1757,
           1758
@@ -7670,16 +7660,14 @@
           804,
           831,
           960,
-          1754,
-          1755,
           1756,
           1757,
           1758
         ]
       },
       "5": {
-        "count": 12,
-        "exerciseCount": 12,
+        "count": 10,
+        "exerciseCount": 10,
         "exerciseIds": [
           248,
           341,
@@ -7688,8 +7676,6 @@
           831,
           954,
           960,
-          1754,
-          1755,
           1756,
           1757,
           1758
@@ -7702,8 +7688,6 @@
           804,
           831,
           960,
-          1754,
-          1755,
           1756,
           1757,
           1758
@@ -8218,7 +8202,7 @@
     }
   },
   "profileContributorCoverage": {
-    "recordsWithoutContribution": 651,
+    "recordsWithoutContribution": 650,
     "coverage": {
       "cardiorespiratoryEndurance": {
         "1": {
@@ -8291,16 +8275,18 @@
           ]
         },
         "3": {
-          "count": 3,
+          "count": 4,
           "exerciseIds": [
             1702,
             1710,
-            1752
+            1752,
+            1755
           ],
           "sessionMovementIds": [
             1702,
             1710,
-            1752
+            1752,
+            1755
           ]
         },
         "4": {
@@ -8546,7 +8532,7 @@
           ]
         },
         "3": {
-          "count": 30,
+          "count": 31,
           "exerciseIds": [
             93,
             190,
@@ -8577,7 +8563,8 @@
             1432,
             1433,
             1434,
-            1516
+            1516,
+            1755
           ],
           "sessionMovementIds": [
             93,
@@ -8609,7 +8596,8 @@
             1432,
             1433,
             1434,
-            1516
+            1516,
+            1755
           ]
         },
         "4": {
@@ -8968,18 +8956,20 @@
           ]
         },
         "3": {
-          "count": 4,
+          "count": 5,
           "exerciseIds": [
             1702,
             1703,
             1709,
-            1710
+            1710,
+            1755
           ],
           "sessionMovementIds": [
             1702,
             1703,
             1709,
-            1710
+            1710,
+            1755
           ]
         },
         "4": {

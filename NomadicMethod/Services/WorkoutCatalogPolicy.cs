@@ -6,6 +6,9 @@ public static class WorkoutCatalogPolicy
 {
     public const int DirectionalReactionRevision = 111;
     public const int StandaloneExerciseAdmissionRevision = 112;
+    // Only workouts started on revision 112 use random left/right responses
+    // for these movements. The IDs and their feedback survive the correction.
+    public static IReadOnlySet<int> Revision112LegTargetIds { get; } = new HashSet<int> { 1754, 1755 };
     // The demonstrated seated circles use paired directions, including short workouts.
     public const int SeatedDoubleLegCirclesId = 1753;
     public static IReadOnlySet<int> Revision112ExerciseIds { get; } =

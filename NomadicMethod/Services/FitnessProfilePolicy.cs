@@ -15,17 +15,22 @@ public sealed class FitnessRatingCatalog : System.Collections.ObjectModel.ReadOn
 {
     private readonly IReadOnlyDictionary<int, bool[]> _trainingCharacteristics;
     private readonly FitnessRatingCatalog? _withContinuousChoices;
+    private readonly FitnessRatingCatalog? _revision112;
 
     internal FitnessRatingCatalog(Dictionary<int, int[][]> ratings, Dictionary<int, bool[]> trainingCharacteristics,
-        FitnessRatingCatalog? withContinuousChoices = null) : base(ratings)
+        FitnessRatingCatalog? withContinuousChoices = null, FitnessRatingCatalog? revision112 = null) : base(ratings)
     {
         _trainingCharacteristics = trainingCharacteristics;
         _withContinuousChoices = withContinuousChoices;
+        _revision112 = revision112;
     }
 
-    internal FitnessRatingCatalog ForSelection(int catalogRevision) =>
-        catalogRevision == 0 || catalogRevision >= WorkoutCatalogPolicy.StandaloneExerciseAdmissionRevision
-            ? _withContinuousChoices ?? this : this;
+    internal FitnessRatingCatalog ForSelection(int catalogRevision) => catalogRevision switch
+    {
+        WorkoutCatalogPolicy.StandaloneExerciseAdmissionRevision => _revision112 ?? _withContinuousChoices ?? this,
+        0 or > WorkoutCatalogPolicy.StandaloneExerciseAdmissionRevision => _withContinuousChoices ?? this,
+        _ => this,
+    };
 
     public IReadOnlyList<bool>? GetTrainingCharacteristics(int exerciseId) =>
         _trainingCharacteristics.GetValueOrDefault(exerciseId);
@@ -128,8 +133,21 @@ public static class FitnessProfilePolicy
             selectionRatings[id] = augmentedLevels;
             selectionClaims[id] = augmentedClaims;
         }
+        // A duration edit or shuffle in a saved revision 112 workout still
+        // selects against the original random-target drills.
+        var legacyRatings = new Dictionary<int, int[][]>(selectionRatings);
+        var legacyClaims = new Dictionary<int, bool[]>(selectionClaims);
+        foreach (int id in WorkoutCatalogPolicy.Revision112LegTargetIds)
+        {
+            if (!selectionRatings.TryGetValue(id, out var levels)) continue;
+            legacyRatings[id] = [.. levels];
+            legacyRatings[id][reactionIndex] = [1, 3, 4, 5];
+            legacyClaims[id] = [.. selectionClaims[id]];
+            legacyClaims[id][reactionIndex] = true;
+        }
         return new FitnessRatingCatalog(ratings, trainingCharacteristics,
-            new FitnessRatingCatalog(selectionRatings, selectionClaims));
+            new FitnessRatingCatalog(selectionRatings, selectionClaims),
+            new FitnessRatingCatalog(legacyRatings, legacyClaims));
     }
 
     private static int[] ReadLevelSet(JsonElement value)

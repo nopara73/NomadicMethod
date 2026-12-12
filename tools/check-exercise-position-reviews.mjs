@@ -24,9 +24,13 @@ export function findPositionCoverageDeficiencies(catalog, reviews) {
     for (const owner of owners) {
       const blocks = owner.sequenceBlocks.filter(b => b.exerciseId === review.id);
       for (const segment of new Set(blocks.map(b => b.mediaSegment))) {
-        const positions = new Set(blocks.filter(b => b.mediaSegment === segment).map(b => b.mirrorMedia));
+        const pair = blocks.filter(b => b.mediaSegment === segment);
+        const positions = new Set(pair.map(b => b.mirrorMedia));
+        const cues = new Set(pair.map(b => b.sideCue ?? "None"));
         if (!positions.has(false) || !positions.has(true))
           failures.push({ id: review.id, ownerId: owner.id, segment, reason: "Missing opposite position" });
+        else if (cues.has("None") || cues.size !== 2)
+          failures.push({ id: review.id, ownerId: owner.id, segment, reason: "Missing timed side cues" });
       }
     }
   }
@@ -40,18 +44,12 @@ export async function checkFixedPositionReviews(assetsRoot = assets) {
     "Every catalog entry needs an explicit whole-pose review");
   assert.equal(new Set(review.exercises.map(e => e.id)).size, catalog.length);
   const reaction = JSON.parse(await readFile(path.join(assets, "reaction_drills.json"), "utf8"));
-  const responsePlans = resolveReactionDrills(reaction, catalog);
+  resolveReactionDrills(reaction, catalog);
   const mediaChecks = [];
   for (const row of review.exercises) {
-    assert.ok(["Symmetric", "WholeLoop", "OppositeBlocks", "OppositeResponses"].includes(row.coverage), `Unreviewed pose ${row.id}`);
+    assert.ok(["Symmetric", "WholeLoop", "OppositeBlocks"].includes(row.coverage), `Unreviewed pose ${row.id}`);
     assert.ok(row.reason, `Missing review reasoning ${row.id}`);
     const exercise = catalog.find(e => e.id === row.id);
-    if (row.coverage === "OppositeResponses") {
-      const plan = responsePlans.get(row.id);
-      assert.equal(plan?.protocol, "TargetChoice", 'Missing exact response plan for ' + row.id);
-      assert.equal(plan.actions[0].video, plan.actions[1].video, 'Both responses must use the complete reviewed pose');
-      assert.notEqual(plan.actions[0].mirror, plan.actions[1].mirror, 'The response plan must cover both sides');
-    }
     const files = [exercise.video];
     if (exercise.presentation === "Still") files.push(`exercise_hold_frames/exercise_${String(row.id).padStart(4,"0")}.png`);
     if (exercise.directionSequence !== "None") files.push(`exercise_direction_videos/exercise_${String(row.id).padStart(4,"0")}.mp4`);

@@ -1,5 +1,6 @@
 import { exerciseIdentityName } from "./exercise-names.js";
 import { frozenWorkoutProtocols } from "./workout-protocol-history.js";
+import { isContinuousTargetChoice, REVISION_112_LEG_TARGET_IDS } from "./reaction-drills.js";
 import {findWorkoutVarietyDeficiencies, REQUIRED_WORKOUT_MOVEMENT_CHOICES, WORKOUT_VARIETY_UNAVAILABLE_MESSAGE} from "./workout-variety.js";
 import "./light-cadence.js";
 import { copyProfileSnapshot } from "./completion-profile.js";
@@ -511,7 +512,8 @@ export const MINIMUM_LEGACY_HARD_PRIMARY_MUSCLES = 3;
 // Revision 105 restores conventional names without resetting exercise identity.
 // Revision 106 adds reviewed choices and checks five after physical and training-zone filters.
 // Revision 107 adds four immutable context-response tasks over existing physical families.
-export const CURRENT_CATALOG_REVISION = 112;
+// Revision 113 gives each working leg its own block in squats and sweeps.
+export const CURRENT_CATALOG_REVISION = 113;
 export const DIRECTIONAL_REACTION_REVISION = 111;
 export const STANDALONE_EXERCISE_ADMISSION_REVISION = 112;
 const SEATED_DOUBLE_LEG_CIRCLES_ID = 1753;
@@ -538,6 +540,29 @@ const REACTION_CUE_TIMINGS = Object.freeze([
   Object.freeze({ minimumMoveMilliseconds: 1_200, maximumMoveMilliseconds: 2_500,
     minimumFreezeMilliseconds: 450, maximumFreezeMilliseconds: 850 }),
 ]);
+
+export function isReactionPlanAvailable(plan, revision) {
+  return REVISION_112_LEG_TARGET_IDS.includes(plan.exerciseId)
+    ? revision === STANDALONE_EXERCISE_ADMISSION_REVISION
+    : !isContinuousTargetChoice(plan) || revision === 0 || revision >= STANDALONE_EXERCISE_ADMISSION_REVISION;
+}
+
+export function fitnessRatingsForSelection(ratings, revision) {
+  if (revision > 0 && revision < STANDALONE_EXERCISE_ADMISSION_REVISION) return ratings;
+  const current = ratings.withContinuousChoices ?? ratings;
+  if (revision !== STANDALONE_EXERCISE_ADMISSION_REVISION || !ratings.withContinuousChoices) return current;
+  // Only a saved revision 112 workout can still select the random leg targets.
+  const legacy = new Map(current);
+  const claims = new Map(current.trainingCharacteristics);
+  const reaction = FITNESS_DIMENSIONS.indexOf("reactionTime");
+  for (const id of REVISION_112_LEG_TARGET_IDS) {
+    if (!current.has(id)) continue;
+    legacy.set(id, current.get(id).with(reaction, [1, 3, 4, 5]));
+    claims.set(id, claims.get(id).with(reaction, true));
+  }
+  Object.defineProperty(legacy, "trainingCharacteristics", { value: claims });
+  return legacy;
+}
 
 export function isReactionCueEnabled(exercise, activeCatalogRevision) {
   return activeCatalogRevision >= REACTION_CUE_CATALOG_REVISION &&
@@ -8129,9 +8154,7 @@ export class WorkoutSession {
   getFitnessEligibility() {
     const zones = this.getFitnessSelectionZones();
     const revision = this.state.activeCatalogRevision || CURRENT_CATALOG_REVISION;
-    const ratings = revision >= STANDALONE_EXERCISE_ADMISSION_REVISION
-      ? this.fitnessRatings.withContinuousChoices ?? this.fitnessRatings
-      : this.fitnessRatings;
+    const ratings = fitnessRatingsForSelection(this.fitnessRatings, revision);
     return new Map([...this.sequenceExercisesByRootId].map(([id, members]) => [id,
       isFitnessSequenceEligible(members.map(member => ratings.get(member.id)), zones,
         ratings.trainingCharacteristics

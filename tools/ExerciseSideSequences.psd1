@@ -360,4 +360,8 @@
     1738 = 'ShownHandPositionThenOpposite'
     1739 = 'ShownHandPositionThenOpposite'
     1740 = 'ShownHandPositionThenOpposite'
+
+    # Each loop keeps the same working leg throughout.
+    1754 = 'ScreenRightThenLeft'
+    1755 = 'ScreenLeftThenRight'
 }

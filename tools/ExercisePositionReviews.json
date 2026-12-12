@@ -7728,16 +7728,16 @@
     },
     {
       "id": 1754,
-      "coverage": "OppositeResponses",
-      "reason": "The full sweep in the original kneeling position and its exact mirror are available as separately cued responses.",
+      "coverage": "OppositeBlocks",
+      "reason": "The same knee stays planted throughout the loop. Sweep with the right leg for the first block and the left leg for the mirrored block.",
       "media": {
         "exercise_videos/exercise_1754.mp4": "6a43ed817bcea61eccfc976ed04cd39bbcc8df2dc7ba6b55df0a4a25b9c77fb6"
       }
     },
     {
       "id": 1755,
-      "coverage": "OppositeResponses",
-      "reason": "A complete bent-leg single-leg squat is shown in its original orientation and its exact mirror as opposite responses.",
+      "coverage": "OppositeBlocks",
+      "reason": "The same foot supports every squat in the loop. Squat on the left leg for the first block and the right leg for the mirrored block.",
       "media": {
         "exercise_videos/exercise_1755.mp4": "75fa3c079ac7b193ef8881ddfa315827559953d7b5536054d9e9a584453ac120"
       }

@@ -111,9 +111,10 @@ public sealed class SqliteExerciseDatabaseMigrationTests
     [InlineData(125)]
     [InlineData(126)]
     [InlineData(127)]
+    [InlineData(128)]
     public void EverySupportedDatabaseCanUpgradeToTheCurrentCatalog(int oldVersion)
     {
-        Assert.Equal(128, ExerciseDatabaseVersionPolicy.CurrentVersion);
+        Assert.Equal(129, ExerciseDatabaseVersionPolicy.CurrentVersion);
         Assert.True(ExerciseDatabaseVersionPolicy.IsSupportedNonDestructiveUpgrade(
             oldVersion,
             ExerciseDatabaseVersionPolicy.CurrentVersion));

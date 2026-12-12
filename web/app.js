@@ -13,7 +13,7 @@ import {
   ELEVATION_EQUIPMENT,
   LOCOMOTION_SPACE,
   REST_DURATION_MS,
-  STANDALONE_EXERCISE_ADMISSION_REVISION,
+  isReactionPlanAvailable,
   SUPPORTED_MINUTES,
   normalizeMinutes,
   WORKOUT_MODIFIERS,
@@ -1999,8 +1999,7 @@ function restartMediaForPhase() {
 function getActiveReactionPlan(exerciseId) {
   const plan = reactionDrillPlans.get(exerciseId);
   const revision = session?.state.activeCatalogRevision ?? 0;
-  return plan && (!isContinuousTargetChoice(plan) || revision === 0 ||
-    revision >= STANDALONE_EXERCISE_ADMISSION_REVISION) ? plan : null;
+  return plan && isReactionPlanAvailable(plan, revision) ? plan : null;
 }
 
 function isCurrentReactionCueEnabled() {

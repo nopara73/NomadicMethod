@@ -1100,6 +1100,39 @@
         "416": "Incompatible",
         "999": "Incompatible"
       }
+    },
+    {
+      "beforeRevision": 113,
+      "exercises": [
+        {
+          "id": 1754,
+          "sideSequence": "Continuous",
+          "directionSequence": "None",
+          "sequenceBlocks": [
+            {
+              "exerciseId": 1754,
+              "sideCue": "None",
+              "directionCue": "None",
+              "mirrorMedia": false,
+              "mediaSegment": "Full"
+            }
+          ]
+        },
+        {
+          "id": 1755,
+          "sideSequence": "Continuous",
+          "directionSequence": "None",
+          "sequenceBlocks": [
+            {
+              "exerciseId": 1755,
+              "sideCue": "None",
+              "directionCue": "None",
+              "mirrorMedia": false,
+              "mediaSegment": "Full"
+            }
+          ]
+        }
+      ]
     }
   ]
 }
