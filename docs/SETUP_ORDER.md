@@ -49,9 +49,12 @@ Feedback still follows the last block of the last set for each selection.
 With Hard Floor on, a floor exercise without hand contact can separate two
 hands-on-floor selections in the same run. When consecutive hand contacts
 would recur in a later lap, the planner can redistribute extra sets. If a
-conflict remains, it replaces or drops a whole selection and fills available
-time with complete sets. The floor run stays together. Completed work and
-protected current sets stay in their saved order.
+conflict remains, it replaces or drops a whole selection. Another unstarted
+selection can retain a dropped target when it already trains that group.
+Any time freed by removal or a shorter replacement goes to distinct eligible
+movements before repeat sets. The planner checks the resulting circuit for
+hand spacing, including later laps. The floor run stays together. Completed
+work and protected current sets stay in their saved order.
 
 Persisted selection order takes precedence over routing on reopen.
 `ActiveSetupOrderVersion = 2` identifies circuit workouts. Earlier workouts keep

@@ -22,17 +22,31 @@ public sealed partial class ExerciseSessionService
         }
     }
 
-    private bool TryAddDistinctSelection(WorkoutState state)
+    private bool TryAddDistinctSelection(WorkoutState state, IReadOnlySet<string>? hardFloorLocks = null,
+        SelectedSequencePlacement? replacing = null)
     {
         _planningCancellationToken.ThrowIfCancellationRequested();
         WorkoutGroup[] groups = GetSelectionGroups(state).ToArray();
         SelectedSequencePlacement[] placements = GetSelectedSequencePlacements(state);
-        int remaining = state.ActiveWorkoutMinutes - placements.Sum(p => p.Root.SequenceBlocks.Length);
+        // A prospective swap is only committed after checking the whole route.
+        var owners = replacing is null ? null : GetRemainingCoverageOwners(replacing, placements, hardFloorLocks!);
+        if (replacing is not null && owners is not null)
+        {
+            placements = placements.Where(p => p.Anchor.Id != replacing.Anchor.Id).ToArray();
+            groups = groups.Where(g => owners.ContainsKey(g.Id) || !replacing.CoveredGroups.Any(c => c.Id == g.Id)).ToArray();
+        }
+        var locked = placements.Where(p => hardFloorLocks?.Contains(p.Anchor.Id) == true).ToArray();
+        int reserved = locked.Sum(p => (state.ActiveSetCountsBySelectionGroupId[p.Anchor.Id] - 1) * p.Root.SequenceBlocks.Length);
+        int remaining = state.ActiveWorkoutMinutes - reserved - placements.Sum(p => p.Root.SequenceBlocks.Length);
         if (remaining <= 0 || groups.Length >= 63) return false;
 
-        int sidedBudget = GetSidedBlockBudget(state) - placements.Sum(p => WorkoutSequencePolicy.GetSidedBlockCount(p.Root));
+        var lockedRoots = locked.SelectMany(p => p.CoveredGroups.Select(g => (g.Id, RootId: p.Root.Id)))
+            .ToDictionary(entry => entry.Id, entry => entry.RootId, StringComparer.Ordinal);
+        int lineupBudget = GetLineupSidedBlockBudget(state, locked, state.ActiveSetCountsBySelectionGroupId);
+        int sidedBudget = lineupBudget - placements.Sum(p => WorkoutSequencePolicy.GetSidedBlockCount(p.Root));
         HashSet<int> usedMovements = placements.Select(p =>
             WorkoutModifierPolicy.GetSessionMovementId(p.Root)).ToHashSet();
+        if (replacing is not null) usedMovements.Add(WorkoutModifierPolicy.GetSessionMovementId(replacing.Root));
         Dictionary<int, bool> eligibility = GetFitnessEligibility(state);
         HashSet<int> excluded = GetExcludedMovementIds(state);
         HashSet<int> declined = GetDifficultyDeclinedMovementIds(state);
@@ -50,7 +64,9 @@ public sealed partial class ExerciseSessionService
         if (available.Length == 0) return false;
 
         var occupiedGroupIds = groups.Select(g => g.Id).ToHashSet(StringComparer.Ordinal);
-        LongWorkoutAllocation allocation = ChooseLongWorkoutAllocation(state, selectedPlacements: placements);
+        LongWorkoutAllocation allocation = hardFloorLocks is null
+            ? ChooseLongWorkoutAllocation(state, selectedPlacements: placements)
+            : new(state.ActiveExtraSetSelectionGroupIds, state.ActiveSetCountsBySelectionGroupId, state.ActiveUnfilledHardFloorBlocks);
         var load = CalculateScheduledCanonicalLoadEighthUnits(placements, allocation);
         bool isLight = state.ActiveWorkoutModifiers.HasFlag(WorkoutModifiers.Light);
         int LightBlocks(IEnumerable<SelectedSequencePlacement> selections, LongWorkoutAllocation sets) =>
@@ -82,7 +98,8 @@ public sealed partial class ExerciseSessionService
                 IReadOnlyDictionary<string, int> lineup;
                 try
                 {
-                    EnsurePlannableWorkoutAvailability(state, state.ActiveWorkoutMinutes, state.ActiveWorkoutModifiers, expanded);
+                    EnsurePlannableWorkoutAvailability(state, state.ActiveWorkoutMinutes, state.ActiveWorkoutModifiers,
+                        expanded, lockedRoots, reserved, lineupBudget);
                     lineup = ChooseBestDistinctLineup(state, [extraGroup], state.ActiveWorkoutModifiers,
                         carriedKeepRootIdsBySelectionGroupId: carriedKeeps,
                         reservedRepeatMinutes: state.ActiveWorkoutMinutes - remaining,
@@ -91,10 +108,21 @@ public sealed partial class ExerciseSessionService
                     if (usedMovements.Contains(WorkoutModifierPolicy.GetSessionMovementId(extraRoot)))
                     { allowedRoots.Remove(extraRoot.Id); continue; }
                     SelectedSequencePlacement[] next = [.. placements, new(extraRoot, extraGroup, [extraGroup])];
-                    LongWorkoutAllocation nextAllocation = ChooseLongWorkoutAllocation(state, selectedPlacements: next);
-                    if (isLight && LightBlocks(next, nextAllocation) < priorLightBlocks ||
-                        GetPhaseRefusalDepth(state, extraRoot, GetAddedSelectionPhase(state, next, nextAllocation, extraGroup.Id)) > 0)
+                    var ordered = hardFloorLocks is null ? GetScheduleOrderedPlacements(state, next) :
+                        OrderEditedPlacements(state, next, state.ActiveSelectionGroupOrder.Where(hardFloorLocks.Contains).ToArray());
+                    LongWorkoutAllocation nextAllocation = ChooseLongWorkoutAllocation(state, hardFloorLocks, next,
+                        allowUnfilled: allocation.UnfilledBlocks > 0, orderedPlacements: ordered);
+                    if (nextAllocation.UnfilledBlocks > allocation.UnfilledBlocks ||
+                        isLight && LightBlocks(next, nextAllocation) < priorLightBlocks ||
+                        hardFloorLocks is not null && FindHardFloorConflict(state, nextAllocation.SetCountsBySelectionGroupId,
+                            hardFloorLocks, ordered) is not null ||
+                        GetPhaseRefusalDepth(state, extraRoot, GetAddedSelectionPhase(state, ordered, nextAllocation, extraGroup.Id)) > 0)
                     { allowedRoots.Remove(extraRoot.Id); continue; }
+                    if (hardFloorLocks is not null)
+                    {
+                        state.ActiveSelectionGroupOrder = ordered.Select(p => p.Anchor.Id).ToList();
+                        ApplyLongWorkoutAllocation(state, nextAllocation);
+                    }
                 }
                 catch (InvalidOperationException error) when (
                     error.Message == WorkoutVarietyPolicy.UnavailableMessage ||
@@ -106,7 +134,14 @@ public sealed partial class ExerciseSessionService
                     break;
                 }
                 state.ActiveDurationSelectionGroupIds = expanded.Select(g => g.Id).ToList();
-                state.ActiveSelectionGroupOrder.Clear();
+                if (owners is not null)
+                {
+                    state.ActiveSimpleRoundSelectionGroupIds = state.ActiveSimpleRoundSelectionGroupIds
+                        .Where(state.ActiveDurationSelectionGroupIds.Contains).ToHashSet(StringComparer.Ordinal);
+                    foreach (var (id, ownerId) in owners)
+                        state.SelectedExerciseIds[GetSelectionStorageKey(id, state.ActiveWorkoutModifiers)] = ownerId;
+                }
+                if (hardFloorLocks is null) state.ActiveSelectionGroupOrder.Clear();
                 state.SelectedExerciseIds[GetSelectionStorageKey(extraGroup.Id, state.ActiveWorkoutModifiers)] = lineup[extraGroup.Id];
                 if (carriedKeeps.GetValueOrDefault(extraGroup.Id)?.Contains(lineup[extraGroup.Id]) == true &&
                     GetKeptRootIdsForSlot(state, extraGroup.Id).Add(lineup[extraGroup.Id]))
@@ -118,11 +153,11 @@ public sealed partial class ExerciseSessionService
     }
 
     private WorkoutExercisePhase GetAddedSelectionPhase(WorkoutState state,
-        SelectedSequencePlacement[] placements, LongWorkoutAllocation allocation, string groupId)
+        SelectedSequencePlacement[] orderedPlacements, LongWorkoutAllocation allocation, string groupId)
     {
         int blockOrder = 0;
         foreach (var (placement, setNumber, setCount) in GetScheduledSets(state,
-                     GetScheduleOrderedPlacements(state, placements), allocation.SetCountsBySelectionGroupId))
+                     orderedPlacements, allocation.SetCountsBySelectionGroupId))
         {
             blockOrder += placement.Root.SequenceBlocks.Length;
             if (placement.Anchor.Id == groupId && setNumber == setCount)

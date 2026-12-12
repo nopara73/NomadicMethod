@@ -258,6 +258,33 @@ public sealed class WorkoutSetupOrderTests
         Assert.Equal(blocks, JsonSerializer.Serialize(state.ActiveWorkoutSession!.Blocks));
     }
 
+    [Fact]
+    public void HardFloorRefillsSevenMinutesWithoutRepeatingInclinePushUps()
+    {
+        var fixture = JsonSerializer.Deserialize<HardFloorVarietyCase>(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Assets", "hard-floor-variety.json")), Options)!;
+        var catalog = Catalog().Where(e => fixture.ExerciseIds.Contains(e.Id)).ToArray();
+        var service = new ExerciseSessionService(catalog, new Random(12));
+        var state = new WorkoutState();
+        state.ExerciseScoreAdjustmentsByPhase[WorkoutExercisePhase.Warmup] = fixture.WarmupScores;
+        service.StartWorkout(state, fixture.Minutes, fixture.Modifiers);
+
+        // Keep both calf-raise sides. Skater Squats cover the hip slot vacated
+        // by Reverse Tabletop. High Plank would recreate the hand conflict.
+        var rounds = service.GetActiveGroups(state).ToArray();
+        Assert.Equal(fixture.ExpectedBlocks, rounds.Select(r => service.GetSelectedExercise(state, r).Id).Order());
+        var selections = state.ActiveWorkoutSession!.InitialSelections;
+        Assert.All(selections, s => Assert.Equal(1, s.SetCount));
+        Assert.Empty(MassGroupingTaxonomy.GetResolution(fixture.Minutes).Groups.Select(g => g.Id)
+            .Except(selections.SelectMany(s => s.CoveredWorkoutGroupIds)));
+        var saved = Reload(state);
+        service.RestoreAfterReopen(saved);
+        Assert.Equal(rounds, service.GetActiveGroups(saved));
+    }
+
+    private sealed record HardFloorVarietyCase(int Minutes, WorkoutModifiers Modifiers, int[] ExerciseIds,
+        Dictionary<int, int> WarmupScores, int[] ExpectedBlocks);
+
     public static IEnumerable<object[]> HardFloorCases() => JsonDocument.Parse(File.ReadAllText(
         Path.Combine(AppContext.BaseDirectory, "Assets", "hard-floor-schedule.json")))
         .RootElement.EnumerateArray().Select(item => new object[] { item.GetRawText() });
@@ -293,14 +320,22 @@ public sealed class WorkoutSetupOrderTests
         }
     }
 
-    [Fact]
-    public void EnablingHardFloorPreservesPerformedWorkAndRemovesTheConflict()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void EnablingHardFloorPreservesPerformedWorkAndRemovesTheConflict(bool availableExtra, bool inRest)
     {
         HardFloorCase fixture = HardFloorCases().Select(entry =>
             JsonSerializer.Deserialize<HardFloorCase>((string)entry[0], Options)!).Single(entry => !entry.HardFloor);
+        if (availableExtra)
+            fixture = fixture with { Exercises = [.. fixture.Exercises, new ExerciseSpec
+                { Id = 2107, Primary = CanonicalMuscleGroup.HipFlexors, AvailableOnly = true }] };
         var (service, state) = HardFloorWorkout(fixture);
         CompleteBlock(service, state);
         CompleteBlock(service, state);
+        if (inRest)
+            service.BeginRest(state, service.GetNextGroup(state)!, DateTimeOffset.UtcNow.AddSeconds(15).ToUnixTimeMilliseconds());
         WorkoutGroup[] performed = service.GetActiveGroups(state).Take(2).ToArray();
         string blocks = JsonSerializer.Serialize(state.ActiveWorkoutSession!.Blocks);
 
@@ -310,7 +345,12 @@ public sealed class WorkoutSetupOrderTests
         WorkoutGroup[] replanned = service.GetActiveGroups(state).ToArray();
         Assert.Equal(performed, replanned.Take(2));
         Assert.Equal(blocks, JsonSerializer.Serialize(state.ActiveWorkoutSession!.Blocks));
-        Assert.Single(replanned.Skip(2).Select(round => service.GetSelectedExercise(state, round).Id).Distinct());
+        int[] remaining = replanned.Skip(2).Select(round => service.GetSelectedExercise(state, round).Id).ToArray();
+        if (availableExtra) Assert.Equal(new[] { 2102, 2102, 2107 }, remaining.Order());
+        else Assert.Single(remaining.Distinct());
+        var saved = Reload(state);
+        service.RestoreAfterReopen(saved);
+        Assert.Equal(replanned, service.GetActiveGroups(saved));
     }
 
     [Fact]

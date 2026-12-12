@@ -170,5 +170,6 @@
     <None Include="..\web\tests\fixtures\setup-order-cases.json" Link="Assets\setup-order-cases.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\web\tests\fixtures\circuit-schedule.json" Link="Assets\circuit-schedule.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\web\tests\fixtures\hard-floor-schedule.json" Link="Assets\hard-floor-schedule.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\web\tests\fixtures\hard-floor-variety.json" Link="Assets\hard-floor-variety.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

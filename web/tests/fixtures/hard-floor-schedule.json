@@ -36,6 +36,20 @@
     "expectedBlockCount": 5
   },
   {
+    "name": "A shorter hand-free replacement frees a block for a distinct movement",
+    "minutes": 5,
+    "hardFloor": true,
+    "exercises": [
+      { "id": 2101, "primary": "IntrinsicHand" },
+      { "id": 2102, "primary": "AbdominalWall", "floor": true, "demand": 0, "pairedSides": true, "blocks": [2102, 2102] },
+      { "id": 2103, "primary": "SpinalExtensors", "floor": true, "demand": 2, "pairedSides": true, "blocks": [2103, 2103] },
+      { "id": 2106, "primary": "SpinalExtensors", "availableOnly": true },
+      { "id": 2107, "primary": "HipFlexors", "availableOnly": true }
+    ],
+    "expectedSelections": [2101, 2102, 2106, 2107],
+    "expectedBlockCount": 5
+  },
+  {
     "name": "A conflicting selection is omitted when standing would be the only separator",
     "minutes": 5,
     "hardFloor": true,

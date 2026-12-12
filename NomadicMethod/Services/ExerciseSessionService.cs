@@ -1718,6 +1718,19 @@ public sealed partial class ExerciseSessionService
         }
     }
 
+    private Dictionary<string, int> GetRemainingCoverageOwners(SelectedSequencePlacement removed,
+        SelectedSequencePlacement[] placements, IReadOnlySet<string> protectedIds)
+    {
+        var owners = new Dictionary<string, int>(StringComparer.Ordinal);
+        var remaining = placements.Where(p => p.Root.Id != removed.Root.Id && !protectedIds.Contains(p.Anchor.Id)).ToArray();
+        foreach (WorkoutGroup group in removed.CoveredGroups)
+        {
+            var owner = remaining.FirstOrDefault(p => WorkoutSequencePolicy.IsSelectable(p.Root, _exercisesById, group));
+            if (owner is not null) owners[group.Id] = owner.Root.Id;
+        }
+        return owners;
+    }
+
     private List<ShuffleCandidate> GetCompatibleShuffleCandidates(
         WorkoutState state,
         WorkoutGroup currentRound)
@@ -1731,12 +1744,12 @@ public sealed partial class ExerciseSessionService
             return [];
         }
 
+        SelectedSequencePlacement[] placements;
         SelectedSequencePlacement? currentPlacement;
         try
         {
-            currentPlacement = GetSelectedSequencePlacements(state)
-                .SingleOrDefault(placement =>
-                    placement.Anchor.Id == currentRound.SelectionKey);
+            placements = GetSelectedSequencePlacements(state);
+            currentPlacement = placements.SingleOrDefault(placement => placement.Anchor.Id == currentRound.SelectionKey);
         }
         catch (InvalidOperationException)
         {
@@ -1777,17 +1790,8 @@ public sealed partial class ExerciseSessionService
             .Append(WorkoutModifierPolicy.GetSessionMovementId(currentExercise))
             .ToHashSet();
         Dictionary<int, bool> fitnessEligibility = GetFitnessEligibility(state);
-        var coverageOwners = new Dictionary<string, int>(StringComparer.Ordinal);
-        if (state.ActiveCoverageAccountingVersion > 0)
-        {
-            var remaining = GetSelectedSequencePlacements(state).Where(p => p.Root.Id != currentPlacement.Root.Id &&
-                !startedSelectionGroupIds.Contains(p.Anchor.Id)).ToArray();
-            foreach (WorkoutGroup covered in currentPlacement.CoveredGroups)
-            {
-                var owner = remaining.FirstOrDefault(p => WorkoutSequencePolicy.IsSelectable(p.Root, _exercisesById, covered));
-                if (owner is not null) coverageOwners[covered.Id] = owner.Root.Id;
-            }
-        }
+        var coverageOwners = state.ActiveCoverageAccountingVersion > 0
+            ? GetRemainingCoverageOwners(currentPlacement, placements, startedSelectionGroupIds) : [];
         var candidates = new List<ShuffleCandidate>();
         List<string>? circuitPrefix = UsesCircuits(state) ? GetSetOrderThroughRound(activeRounds, currentRound) : null;
         foreach (Exercise exercise in _exercises.Where(exercise =>
@@ -5672,7 +5676,8 @@ public sealed partial class ExerciseSessionService
         IReadOnlyList<SelectedSequencePlacement>? selectedPlacements = null,
         IReadOnlySet<int>? difficultyDeclinedMovements = null,
         IReadOnlySet<string>? singleSetSelectionIds = null,
-        bool allowUnfilled = false)
+        bool allowUnfilled = false,
+        SelectedSequencePlacement[]? orderedPlacements = null)
     {
         _planningCancellationToken.ThrowIfCancellationRequested();
         lockedSelectionGroupIds ??= new HashSet<string>(StringComparer.Ordinal);
@@ -5757,7 +5762,7 @@ public sealed partial class ExerciseSessionService
             .Values
             .Any(adjustments => adjustments.Count > 0);
         SelectedSequencePlacement[][] setCircuits = hasPhaseScoreAdjustments
-            ? GetSetCircuits(state, GetScheduleOrderedPlacements(state, rankedPlacements))
+            ? GetSetCircuits(state, orderedPlacements ?? GetScheduleOrderedPlacements(state, rankedPlacements))
             : [];
         var pinnedSets = UsesCircuits(state) && hasPhaseScoreAdjustments
             ? state.ActiveSetOrderPrefix.Where(setCounts.ContainsKey)

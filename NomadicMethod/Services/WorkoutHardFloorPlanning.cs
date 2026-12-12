@@ -5,11 +5,12 @@ namespace NomadicMethod.Services;
 public sealed partial class ExerciseSessionService
 {
     private (SelectedSequencePlacement Before, SelectedSequencePlacement After)? FindHardFloorConflict(
-        WorkoutState state, IReadOnlyDictionary<string, int> setCounts, IReadOnlySet<string> protectedIds)
+        WorkoutState state, IReadOnlyDictionary<string, int> setCounts, IReadOnlySet<string> protectedIds,
+        SelectedSequencePlacement[]? orderedPlacements = null)
     {
         if (!state.ActiveWorkoutModifiers.HasFlag(WorkoutModifiers.HardFloor)) return null;
 
-        SelectedSequencePlacement[] placements = GetSelectedSequencePlacements(state);
+        SelectedSequencePlacement[] placements = orderedPlacements ?? GetSelectedSequencePlacements(state);
         var handSelections = placements
             .Where(placement => WorkoutSchedulePolicy.UsesHandsOnFloor(placement.Root, _exercisesById))
             .Select(placement => placement.Anchor.Id).ToHashSet(StringComparer.Ordinal);
@@ -21,7 +22,7 @@ public sealed partial class ExerciseSessionService
         // belong to the saved workout and are already in their performed order.
         int currentSetIndex = Math.Max(0, state.ActiveSetOrderPrefix.Count - 1);
         foreach (var (placement, _, _) in GetScheduledSets(state,
-                     GetScheduleOrderedPlacements(state, placements), setCounts))
+                     orderedPlacements ?? GetScheduleOrderedPlacements(state, placements), setCounts))
         {
             if (setIndex++ >= currentSetIndex && previous is not null &&
                 previous.Anchor.Id != placement.Anchor.Id &&
@@ -39,6 +40,7 @@ public sealed partial class ExerciseSessionService
     {
         if (!state.ActiveWorkoutModifiers.HasFlag(WorkoutModifiers.HardFloor)) return;
         protectedIds ??= new HashSet<string>(StringComparer.Ordinal);
+        bool changedSelections = false;
 
         while (FindHardFloorConflict(state, state.ActiveSetCountsBySelectionGroupId, protectedIds) is { } conflict)
         {
@@ -53,6 +55,7 @@ public sealed partial class ExerciseSessionService
                     [conflict.After.Anchor.Id],
                     [conflict.Before.Anchor.Id],
                 ];
+                bool redistributedSets = false;
                 foreach (HashSet<string> singleSets in limits)
                 {
                     var redistributed = ChooseLongWorkoutAllocation(state, protectedIds,
@@ -61,11 +64,14 @@ public sealed partial class ExerciseSessionService
                         FindHardFloorConflict(state, redistributed.SetCountsBySelectionGroupId, protectedIds) is null)
                     {
                         ApplyLongWorkoutAllocation(state, redistributed);
-                        return;
+                        redistributedSets = true;
+                        break;
                     }
                 }
+                if (redistributedSets) break;
             }
 
+            changedSelections = true;
             SelectedSequencePlacement[] removable = new[] { conflict.After, conflict.Before }
                 .Where(placement => !protectedIds.Contains(placement.Anchor.Id))
                 .OrderBy(placement => IsSequenceKept(state, placement.Anchor.Id, placement.Root))
@@ -73,14 +79,32 @@ public sealed partial class ExerciseSessionService
             if (removable.Any(placement => TryReplaceHandSelection(state, placement, placements, protectedIds)))
                 continue;
 
-            // Keep the most time we can fill with whole sets of the remaining
-            // exercises. Each removal drops the complete selection and its slots.
+            // Remove the whole sequence. Retain coverage another selection
+            // genuinely supplies without changing its anchor or protected work.
             SelectedSequencePlacement dropped = removable.MinBy(placement =>
                 ChooseLongWorkoutAllocation(state, protectedIds,
                     placements.Where(other => other.Anchor.Id != placement.Anchor.Id).ToArray(),
                     allowUnfilled: true).UnfilledBlocks)!;
+            // The repeat-only estimate can prefer discarding a complete pair
+            // because the pair cannot fill a single spare block by itself.
+            // Give an unused movement a chance to fill that gap first.
+            if (state.ActiveCoverageAccountingVersion >= 2 &&
+                removable.FirstOrDefault(p => p.Root.SequenceBlocks.Length < dropped.Root.SequenceBlocks.Length &&
+                    !state.ActiveSetOrderPrefix.Contains(p.Anchor.Id)) is { } shorter &&
+                TryAddDistinctSelection(state, protectedIds, shorter))
+                break;
             HashSet<string> droppedGroups = dropped.CoveredGroups.Select(group => group.Id)
                 .ToHashSet(StringComparer.Ordinal);
+            if (state.ActiveCoverageAccountingVersion >= 2)
+            {
+                state.ActiveSelectionGroupOrder = GetScheduleOrderedPlacements(state, placements)
+                    .Where(p => p.Anchor.Id != dropped.Anchor.Id).Select(p => p.Anchor.Id).ToList();
+                foreach (var (groupId, ownerId) in GetRemainingCoverageOwners(dropped, placements, protectedIds))
+                {
+                    state.SelectedExerciseIds[GetSelectionStorageKey(groupId, state.ActiveWorkoutModifiers)] = ownerId;
+                    droppedGroups.Remove(groupId);
+                }
+            }
             state.ActiveDurationSelectionGroupIds = GetSelectionGroups(state)
                 .Where(group => !droppedGroups.Contains(group.Id)).Select(group => group.Id).ToList();
             state.ActiveSimpleRoundSelectionGroupIds = state.ActiveSimpleRoundSelectionGroupIds
@@ -89,6 +113,12 @@ public sealed partial class ExerciseSessionService
             RegroupHardFloorSelections(state, protectedIds);
             ApplyLongWorkoutAllocation(state, ChooseLongWorkoutAllocation(state, protectedIds, allowUnfilled: true));
         }
+
+        // Removal or a shorter replacement can free time after the normal
+        // variety pass. Each accepted addition consumes at least one block
+        // and must leave the entire schedule conflict-free.
+        if (changedSelections && state.ActiveCoverageAccountingVersion >= 2)
+            while (TryAddDistinctSelection(state, protectedIds)) { }
     }
 
     private bool TryReplaceHandSelection(WorkoutState state, SelectedSequencePlacement placement,
@@ -142,7 +172,7 @@ public sealed partial class ExerciseSessionService
                 bool fillsTime = allocation.UnfilledBlocks <= state.ActiveUnfilledHardFloorBlocks;
                 int replacementId = replacements[placement.Anchor.Id];
                 if (fillsTime && GetPhaseRefusalDepth(state, _exercisesById[replacementId],
-                    GetAddedSelectionPhase(state, updated, allocation, placement.Anchor.Id)) == 0)
+                    GetAddedSelectionPhase(state, GetScheduleOrderedPlacements(state, updated), allocation, placement.Anchor.Id)) == 0)
                 {
                     ApplyLongWorkoutAllocation(state, allocation);
                     return true;

@@ -143,6 +143,27 @@ test("a pre-logging Ready workout retains its old demand order", () => {
 const circuitFixture = JSON.parse(readFileSync(new URL("./fixtures/circuit-schedule.json", import.meta.url)));
 const circuitCatalog = [...catalog, ...circuitFixture.exercises.map(makeExercise)];
 
+test("Hard Floor refills seven minutes without repeating incline push-ups", () => {
+  const fixture = JSON.parse(readFileSync(new URL("./fixtures/hard-floor-variety.json", import.meta.url)));
+  const exercises = catalog.filter(e => fixture.exerciseIds.includes(e.id));
+  const state = createDefaultState();
+  state.exerciseScoreAdjustmentsByPhase.Warmup = fixture.warmupScores;
+  const session = new WorkoutSession(exercises, state, () => 0.42);
+  session.startWorkout(fixture.minutes, fixture.modifiers);
+
+  // Keep both calf-raise sides. Skater Squats cover the hip slot vacated
+  // by Reverse Tabletop. High Plank would recreate the hand conflict.
+  const rounds = session.getActiveGroups();
+  assert.deepEqual(rounds.map(r => session.getSelectedExercise(r).id).sort((a, b) => a - b), fixture.expectedBlocks);
+  const selections = session.state.activeWorkoutSession.initialSelections;
+  assert.ok(selections.every(s => s.setCount === 1));
+  const covered = new Set(selections.flatMap(s => s.coveredWorkoutGroupIds));
+  assert.ok(getResolution(fixture.minutes).groups.every(g => covered.has(g.id)));
+  const saved = new WorkoutSession(exercises, parseStoredState(JSON.stringify(session.state)), () => 0.9);
+  saved.restoreAfterReopen();
+  assert.deepEqual(saved.getActiveGroups(), rounds);
+});
+
 const hardFloorCases = JSON.parse(readFileSync(new URL("./fixtures/hard-floor-schedule.json", import.meta.url)));
 function hardFloorWorkout(fixture) {
   const state = createDefaultState();
@@ -197,10 +218,14 @@ for (const fixture of hardFloorCases) {
   });
 }
 
-test("Enabling Hard Floor preserves performed work and removes the conflict", () => {
-  const { session } = hardFloorWorkout(hardFloorCases.find(fixture => !fixture.hardFloor));
+for (const [availableExtra, inRest] of [[false, false], [true, false], [true, true]])
+test(`Enabling Hard Floor preserves performed work (extra available: ${availableExtra}, in rest: ${inRest})`, () => {
+  const fixture = structuredClone(hardFloorCases.find(fixture => !fixture.hardFloor));
+  if (availableExtra) fixture.exercises.push({ id: 2107, primary: "HipFlexors", availableOnly: true });
+  const { session, exercises } = hardFloorWorkout(fixture);
   completeBlock(session);
   completeBlock(session);
+  if (inRest) session.beginRest(session.getNextGroup(), Date.now() + 15000);
   const performed = session.getActiveGroups().slice(0, 2);
   const blocks = structuredClone(session.state.activeWorkoutSession.blocks);
 
@@ -210,7 +235,12 @@ test("Enabling Hard Floor preserves performed work and removes the conflict", ()
   const replanned = session.getActiveGroups();
   assert.deepEqual(replanned.slice(0, 2), performed);
   assert.deepEqual(session.state.activeWorkoutSession.blocks, blocks);
-  assert.equal(new Set(replanned.slice(2).map(round => session.getSelectedExercise(round).id)).size, 1);
+  const remaining = replanned.slice(2).map(round => session.getSelectedExercise(round).id);
+  if (availableExtra) assert.deepEqual(remaining.sort((a, b) => a - b), [2102, 2102, 2107]);
+  else assert.equal(new Set(remaining).size, 1);
+  const saved = new WorkoutSession(exercises, parseStoredState(JSON.stringify(session.state)), () => 0.9);
+  saved.restoreAfterReopen();
+  assert.deepEqual(saved.getActiveGroups(), replanned);
 });
 
 test("Shuffle cannot introduce consecutive hands-on-floor selections", () => {

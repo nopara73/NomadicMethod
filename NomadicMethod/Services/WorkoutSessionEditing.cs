@@ -427,17 +427,20 @@ public sealed partial class ExerciseSessionService
     }
 
     private void SetEditedSelectionOrder(WorkoutState state, IReadOnlyList<string> prefixOrder)
+        => state.ActiveSelectionGroupOrder = OrderEditedPlacements(state, GetSelectedSequencePlacements(state), prefixOrder)
+            .Select(p => p.Anchor.Id).ToList();
+
+    private SelectedSequencePlacement[] OrderEditedPlacements(WorkoutState state,
+        SelectedSequencePlacement[] placements, IReadOnlyList<string> prefixOrder)
     {
-        SelectedSequencePlacement[] placements = GetSelectedSequencePlacements(state);
         bool circuit = UsesCircuits(state);
         string? currentId = circuit ? state.ActiveSetOrderPrefix.LastOrDefault() : prefixOrder.LastOrDefault();
         Exercise? current = placements.FirstOrDefault(p => p.Anchor.Id == currentId)?.Root;
         var remaining = circuit ? placements : placements.Where(p => !prefixOrder.Contains(p.Anchor.Id));
-        string[] ordered = WorkoutSchedulePolicy.OrderBySetup(
+        var ordered = WorkoutSchedulePolicy.OrderBySetup(
                 remaining, p => p.Root, p => p.Anchor.Order, _exercisesById,
-                state.ActiveWorkoutModifiers, current, _planningCancellationToken)
-            .Select(p => p.Anchor.Id).ToArray();
+                state.ActiveWorkoutModifiers, current, _planningCancellationToken);
         // A circuit's preserved set prefix is independent of its remaining route.
-        state.ActiveSelectionGroupOrder = circuit ? ordered.ToList() : prefixOrder.Concat(ordered).ToList();
+        return circuit ? ordered : [.. prefixOrder.SelectMany(id => placements.Where(p => p.Anchor.Id == id)), .. ordered];
     }
 }
